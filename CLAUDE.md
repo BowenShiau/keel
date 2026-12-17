@@ -16,6 +16,15 @@ Keel 是一個開源的桌面 IDE，目標、決策紀錄與待釐清問題見 `
 - 在 Keel 本身完成前，比照 `End Session` 的行為：**每個 session 結束前**更新 README／glossary → commit → push 到 `origin/main`；使用者說「存檔」時比照 `Commit & Push`。
 - 不得自動執行：force push、刪除分支、改寫歷史、變更 repo 可見度或刪除 repo。這些一律先問使用者。
 
+## 發版
+- 版本號採語意化版本（SemVer）：1.0 之前加功能升次版號（0.1.0 → 0.2.0），只修 bug 升修訂號（0.1.0 → 0.1.1）。
+- 平常的 commit 不改版本號；功能變化先記在 `CHANGELOG.md` 的 `[Unreleased]`（寫使用者看得懂的功能變化，不是 commit 清單）。
+- 使用者決定發版時，依序：
+  1. `package.json` 的 `version`、`versionDate` 改成新版本與日期（`Version` 選單讀這兩個欄位）
+  2. `CHANGELOG.md`：`[Unreleased]` 改成 `[<版本>] - <日期>`，開一個新的空 `[Unreleased]`，更新檔尾的比較連結
+  3. commit → 打 annotated tag `v<版本>`（`git tag -a v<版本> -m "Keel <版本>"`）→ push commit 與 tag
+- GitHub Release 等有安裝檔可下載時再建立，可從既有 tag 補建。
+
 ## 安裝紀錄
 - 安裝任何程式或套件（winget、npm 等）後，都要記錄到 `docs/setup.md`：用途、安裝指令、版本、踩到的問題。
 

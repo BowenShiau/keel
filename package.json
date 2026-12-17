@@ -1,6 +1,6 @@
 {
   "name": "keel",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "versionDate": "2026-12-17",
   "author": "bowen",
   "description": "Desktop IDE that wraps Claude Code sessions with project and task management",

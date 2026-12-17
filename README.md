@@ -68,6 +68,7 @@
   - Task 下開 session：Keel 產生 UUID → `claude --session-id <uuid> --name "<Task>" --append-system-prompt "<先讀 tasks/<Task>.md…>"`，並把 session ID 記入進度檔供 `Resume`。
   - `End Session` 由 Keel 在 session 關閉前送指令給 Claude（更新進度檔 → commit → push），不依賴 `SessionEnd` hook（1.5 秒 timeout）。
 - 2026-12-17：**跨專案交接（第二版）**：使用情境是對方 session 通常開著，例如在 PD session 請 Claude 告訴 AIO session 照同樣格式寫文件。做法沿用 Claude Code 內建的 session 間傳訊息（Keel 裡的 session 就是一般的 `claude`，現在就能用）；Keel 第二版只需讓使用者看得出每個分頁的收訊名稱（如 `main-3f`）。收訊名稱怎麼產生、`--name` 是否影響它，待實測。交接箱（對方未開時）與 `Send to…` 暫不做。
+- 2026-12-17：**版本管理與 v0.1.0**：加入 `CHANGELOG.md`；版本號採語意化版本，`package.json`、`Version` 選單、git tag `v<版本>`、CHANGELOG 標題四者一致。MVP 定為 `v0.1.0`。目前只打 tag，GitHub Release 等有 `.exe` 可下載時再建。發版流程寫在 `CLAUDE.md`「發版」。
 - 2026-12-17：**測試進 repo**：`npm test` 跑 `test/*.test.js`（Node 內建 `node:test`，不加套件），涵蓋 `src/tasks.js` 與 `src/rules.js`，共 17 個測試。介面測試尚未自動化。
 - 2026-12-17：**MVP 完成，撰寫 `docs/guide.md`**：使用說明（快速上手、畫面導覽、常用操作、資料存放位置）與架構（程序與檔案、IPC、session 啟動參數、進度檔資料流、設計理由）。
 - 2026-12-17：**加入 `Version` 選單**：視窗上方顯示開發者 bowen、版本號、版本日期，資料放在 `package.json`（`author`、`version`、`versionDate`），只需改一個地方。原本隱藏的選單列改為顯示，只有這一個選單。

@@ -2,7 +2,7 @@
 
 > 對象：Keel 的使用者，以及想修改 Keel 的開發者。
 > 用詞依 [`glossary.md`](glossary.md)；決策的來龍去脈見 [`README.md`](../README.md) 的「試了什麼／結論」；安裝見 [`setup.md`](setup.md)。
-> 對應版本：0.0.1（2026-12-17，MVP）。目前只在 Windows 11 驗證過。
+> 對應版本：0.1.0（2026-12-17，MVP）；各版變更見 [`CHANGELOG.md`](../CHANGELOG.md)。目前只在 Windows 11 驗證過。
 
 ## 目錄
 - [Keel 是什麼](#keel-是什麼)
@@ -325,7 +325,7 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
   - `test/rules.test.js`：Keel 規則的加入、更新、保留 CRLF 與原內容。
   - 每個測試都在自己的暫存資料夾操作，不碰真實專案。
   - 介面（`renderer.js`）目前沒有自動化測試；MVP 期間是用暫存 userData＋示範專案自動操作 Electron 並截圖人工檢查，那些腳本沒有進版控。
-- 版本號：發新版時改 `package.json` 的 `version` 與 `versionDate`，`Version` 選單會跟著變。
+- 版本號與發版流程：見 [`../CLAUDE.md`](../CLAUDE.md) 的「發版」。`Version` 選單讀 `package.json`，與 git tag、`CHANGELOG.md` 一致。
 - 規則與慣例：見 [`../CLAUDE.md`](../CLAUDE.md)（用詞照詞彙表、決策記進 README、安裝記進 `setup.md`、不寫入個人或機密資訊）。
 - 修改提示詞（`taskPrompt`、`commitPrompt`、`endPrompt`、Keel 規則）後，已經開著的 session 不會自動拿到新版：新 session 與 `Resume` 才會；Keel 規則要按 `Update CLAUDE.md`。
 

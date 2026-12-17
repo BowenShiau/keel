@@ -1,0 +1,31 @@
+# Changelog
+
+Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號採用[語意化版本](https://semver.org/lang/zh-TW/)（1.0 之前：加功能升次版號，只修 bug 升修訂號）。
+
+版本號在 `package.json` 的 `version`／`versionDate`，與 Keel `Version` 選單、git tag（`v<版本號>`）及本檔標題一致。
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-17
+
+第一個可用版本（MVP）。用詞見 [`docs/glossary.md`](docs/glossary.md)，使用方式見 [`docs/guide.md`](docs/guide.md)。
+
+### 新增
+- **Project Panel**：啟動畫面，列出用 `claude` 開過且有 `CLAUDE.md` 的資料夾，以及手動加入（`Add Project`）的專案；顯示 Task 狀態統計、上次使用時間、執行中 session 數；可從清單移除（不刪資料夾）。
+- **Session 畫面**：Sidebar 列出開啟中的專案、`← Projects` 回到 Project Panel（不結束 session）；同一專案的多個 session 以分頁顯示。
+- **Terminal**：內嵌 xterm.js，直接執行本機的 `claude`；選取文字時 Ctrl+C 複製。
+- **Composer**：多行編輯框，Enter 換行、Ctrl+Enter 送出；貼上圖片、拖入檔案會插入路徑；Splitter 調整高度。
+- **Project View 與 Task**：`New Task`（名稱＋目標）、點狀態標籤切換 Active／Paused／Done、`⋯` → `Edit Goal`／`Delete`；展開 Task 顯示目標、現況與結論、各 session 的一句話標題與紀錄；`Open File` 用 VS Code 開進度檔；Done 收在最下面。
+- **Session**：Task 底下 `New Session`（Claude 先讀進度檔並說明現況）、未歸類 session、`Resume`、`Go to`。
+- **進度檔機制**：每個 Task 一份 `tasks/<Task 名稱>.md`；Keel 開 session 時寫入 session 標題，Claude 依系統提示寫紀錄與標題；`tasks/_index.md` 由 Keel 監看自動產生、不進 git。
+- **`Commit & Push`／`End Session`**：Keel 把固定指令送進 session，由 Claude 更新進度檔、commit 並 push；`End Session` 後按 `Close Session` 關閉。
+- **Keel 規則**：專案 `CLAUDE.md` 沒有 Keel 規則時，Project View 顯示提示列，`Preview` 後按 `Add to CLAUDE.md` 才寫入；規則改版時 `Update CLAUDE.md`；`Don't Ask Again`。
+- **`Version` 選單**：顯示開發者、版本號、版本日期。
+- 文件：`docs/guide.md`（使用與架構）、`docs/glossary.md`（用詞）、`docs/setup.md`（安裝）。
+- 測試：`npm test`（17 個，涵蓋 `src/tasks.js`、`src/rules.js`）。
+
+### 移除
+- `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
+
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/BowenShiau/keel/tree/v0.1.0
