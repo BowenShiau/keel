@@ -34,7 +34,7 @@ Project Panel（專案面板）
 | 開啟專案 | Open Project | `Open Project` | 從專案面板選一個專案，進入專案畫面 | open session |
 | 新 session | New Session | `New Session` | 在某個 Task 下開新 session；Keel 自動叫 Claude 先讀該 Task 的進度檔 | create session |
 | 接續 session | Resume Session | `Resume` | 回到某個舊 session 帶著完整對話繼續（`claude --resume <id>`） | open session |
-| 專案面板 | Project Panel | — | 列出所有專案的畫面。來源：Keel 建立／手動加入的專案 ＋ `~/.claude/projects` 中開過的資料夾；可手動移除 | — |
+| 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、執行中 session 數）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
 | 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
 | 結束 session | End Session | `End Session` | 依序：請 Claude 更新進度檔（未歸類則先歸類）→ 把尚未 commit／push 的變更 commit 並 push → 關閉 session | — |
@@ -45,8 +45,12 @@ Project Panel（專案面板）
 | 終端機區 | Terminal | — | Session 畫面上方的區塊：顯示並操作 session 裡的 `claude`（xterm.js 畫面 ＋ node-pty 在背景開 PowerShell 執行 `claude`）。選單式問題（如信任資料夾）要先點這裡再用鍵盤操作 | 主控台、console |
 | 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
 | 分隔線 | Splitter | — | Terminal 與 Composer 之間可拖曳的線，調整兩者高度 | — |
-| 工具列 | Toolbar | — | Session 畫面最上方一列：目前資料夾、`Change Folder`、`New Session`、`Open in VS Code` | — |
-| 切換資料夾（雛型暫用） | Change Folder | `Change Folder` | **雛型階段的暫代功能**：選一個資料夾，在那裡重開 session。Project Panel ／`Open Project` 完成後移除 | — |
+| 工具列 | Toolbar | — | Session 畫面最上方一列：目前專案名稱與路徑、`New Session`、`Open in VS Code` | — |
+| 側邊欄 | Sidebar | `← Projects` | Session 畫面左側：最上方按鈕回到 Project Panel；下方列出**有 session 的專案**（Open Projects），點選切到該專案最後使用的分頁。回到 Project Panel 不會結束 session | — |
+| Session 分頁 | Session tab | `Session N`、`+` | Terminal 上方的分頁列，列出**目前專案**的所有 session（像 terminal 分頁）；`+` 開新 session，✕ 結束並關閉 | — |
+| 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
+
+> 已移除：`Change Folder`（雛型暫代功能，2026-12-17 由 Project Panel 取代）。
 
 ## 主要流程
 

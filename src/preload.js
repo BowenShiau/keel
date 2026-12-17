@@ -2,16 +2,20 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('keel', {
-  startSession: (size) => ipcRenderer.invoke('session:start', size),
-  input: (data) => ipcRenderer.send('pty:input', data),
-  resize: (size) => ipcRenderer.send('pty:resize', size),
-  onData: (fn) => ipcRenderer.on('pty:data', (_e, d) => fn(d)),
-  onExit: (fn) => ipcRenderer.on('pty:exit', (_e, code) => fn(code)),
-  getFolder: () => ipcRenderer.invoke('folder:get'),
-  pickFolder: () => ipcRenderer.invoke('folder:pick'),
-  revealFolder: () => ipcRenderer.invoke('folder:reveal'),
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  addProject: () => ipcRenderer.invoke('projects:add'),
+  removeProject: (dir) => ipcRenderer.invoke('projects:remove', dir),
+
+  startSession: (cwd, cols, rows) => ipcRenderer.invoke('session:start', { cwd, cols, rows }),
+  killSession: (id) => ipcRenderer.invoke('session:kill', id),
+  input: (id, data) => ipcRenderer.send('pty:input', id, data),
+  resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
+  onData: (fn) => ipcRenderer.on('pty:data', (_e, id, d) => fn(id, d)),
+  onExit: (fn) => ipcRenderer.on('pty:exit', (_e, id, code) => fn(id, code)),
+
   saveImage: (bytes, ext) => ipcRenderer.invoke('image:save', { bytes, ext }),
   // 拖曳進來的檔案取本機路徑（Electron 32 起 File.path 已移除）
   pathForFile: (file) => webUtils.getPathForFile(file),
-  openVSCode: () => ipcRenderer.invoke('vscode:open'),
+  openVSCode: (dir) => ipcRenderer.invoke('vscode:open', dir),
+  revealFolder: (dir) => ipcRenderer.invoke('folder:reveal', dir),
 });

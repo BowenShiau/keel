@@ -8,24 +8,47 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <span class="brand">Keel</span>
-    <button id="folder" class="path" title="Open folder in Explorer"></button>
-    <button id="change-folder">Change Folder</button>
-    <span class="spacer"></span>
-    <button id="new-session">New Session</button>
-    <button id="open-vscode">Open in VS Code</button>
-  </header>
+  <!-- Project Panel：啟動畫面 -->
+  <section id="panel-view" class="view">
+    <header class="panel-header">
+      <h1>Projects</h1>
+      <span class="spacer"></span>
+      <button id="refresh-projects" title="重新讀取專案清單">Refresh</button>
+      <button id="add-project" class="primary">Add Project</button>
+    </header>
+    <div id="project-list"></div>
+  </section>
 
-  <main id="terminal"></main>
+  <!-- Session 畫面：左側 Sidebar ＋ Toolbar ＋ Terminal ＋ Composer -->
+  <section id="session-view" class="view hidden">
+    <aside id="sidebar">
+      <button id="back-to-panel" class="sidebar-home">← Projects</button>
+      <div class="sidebar-title">Open Projects</div>
+      <ul id="open-projects"></ul>
+    </aside>
 
-  <div id="splitter" title="Drag to resize"></div>
+    <div id="workspace">
+      <header class="toolbar">
+        <span id="project-name" class="project-name"></span>
+        <button id="project-path" class="path" title="在檔案總管開啟"></button>
+        <span class="spacer"></span>
+        <button id="new-session">New Session</button>
+        <button id="open-vscode">Open in VS Code</button>
+      </header>
 
-  <section id="composer">
-    <textarea id="input" placeholder="在這裡寫 prompt：Enter 換行、Ctrl+Enter 送出、可直接貼上圖片"></textarea>
-    <div class="composer-bar">
-      <span id="hint">Ctrl+Enter 送出</span>
-      <button id="send" class="primary">Send</button>
+      <nav id="tabs"></nav>
+
+      <main id="terminals"></main>
+
+      <div id="splitter" title="拖曳調整高度"></div>
+
+      <section id="composer">
+        <textarea id="input" placeholder="在這裡寫 prompt：Enter 換行、Ctrl+Enter 送出、可直接貼上或拖入圖片與檔案"></textarea>
+        <div class="composer-bar">
+          <span id="hint">Ctrl+Enter 送出</span>
+          <button id="send" class="primary">Send</button>
+        </div>
+      </section>
     </div>
   </section>
 
