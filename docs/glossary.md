@@ -51,6 +51,9 @@ Project Panel（專案面板）
 | Session 分頁 | Session tab | `Session N`、`+` | Terminal 上方的分頁列，列出**目前專案**的所有 session（像 terminal 分頁）；`+` 開新 session，✕ 結束並關閉 | — |
 | Keel 規則 | Keel rules | `Add to CLAUDE.md`、`Update CLAUDE.md`、`Don't Ask Again` | Keel 寫進專案 `CLAUDE.md` 的一段規則（用 `<!-- keel:start -->`／`<!-- keel:end -->` 包住），讓不透過 Keel、直接開 `claude` 時也會讀寫進度檔。專案沒有、或是舊版時，Project View 最上方出現提示列，使用者看過內容（`Preview`）按下才寫入；Keel 只改寫標記之間，其他內容不動。`Don't Ask Again` 記在 `<userData>/projects.json` 的 `noRules` | — |
 | 版本選單 | Version menu | `Version` | 視窗最上方的選單，列出開發者（`Developer`）、版本號（`Version`）與版本日期（`Date`），資料來自 `package.json` 的 `author`、`version`、`versionDate`。發新版時改這三個欄位 | About |
+| 時程 | Schedule | `New Schedule`、`Add to Schedule`（規劃中） | 專案下的一份時程管理，有自己的名稱（例：PD PCBA 開發）；一個專案可同時有多個。內容：甘特圖（parent task＝專案的 Task；subtask＝甘特圖自己的項目，可連結 0 到多個 session）、milestone、會議紀錄、小報告。時間以起點 T（選一個實際日期）的相對日曆天數安排；有 subtask 的 Task 工期＝subtask 的跨度。放在 `schedules/<名稱>/`，見下方「文件架構」 | 專案管理（與 Project 混淆） |
+| 知識庫 | Wiki | `Add to Wiki`、`Pending`、`Wikify`（規劃中） | 對 Keel 管理的文件提問，回答附出處。分原始紀錄與知識條目兩層，見下方「文件架構」 | — |
+| 知識條目 | Wiki entry | — | `wiki/` 下一份依主題整理的結論，keel-wiki 格式，`sources` 指回原始紀錄 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 
 > 已移除：`Change Folder`（雛型暫代功能，2026-12-17 由 Project Panel 取代）；`Open in VS Code` 與 Workspace 檔（2026-12-17，使用者實際用起來覺得沒用）。
@@ -112,6 +115,73 @@ updated: 2026-12-17
 - 主要：`tasks/*.md` 全文搜尋（永遠存在）。
 - 次要：session 標題（transcript 存在時）。
 - 點結果 → 跳到該 Task、捲到符合的紀錄。
+
+## 文件架構：Schedule 與 Wiki（規劃中，v0.2）
+
+```
+<主資料夾>/
+├─ CLAUDE.md
+├─ tasks/                          既有，不變
+├─ schedules/
+│   └─ <Schedule 名稱>/
+│       ├─ schedule.yaml           T（實際日期）、parent task、subtask、milestone
+│       ├─ reports/<YYYY-MM-DD>-<task 或 subtask>.md    小報告
+│       └─ meetings/<YYYY-MM-DD>-<標題>.md              會議紀錄
+└─ wiki/
+    └─ <知識條目>.md                keel-wiki 格式
+```
+
+- **時間**：日曆天，以 T 的相對天數安排；甘特圖對應到實際日曆，標出週末與國定假日，由使用者自行調整工期（Keel 不自動扣假日）。
+- **相依關係**：Task 與 Task 之間、同一 Task 內的 subtask 之間可設 `after`（接在某項之後）；設了 `after` 時，起點＝前一項結束後一天 ＋ `offset`（預設 0），前一項延期後面自動跟著推。沒設 `after` 時，Task 的 `start` 相對 T、subtask 的 `offset` 相對所屬 Task 起點。工期 5 天從 T+0 開始，佔 T+0～T+4。
+- **milestone**：固定在某一天（T+n），不綁 Task。
+- 同一個 Task 可以加進多個 Schedule，各 Schedule 各自記錄。session 與 Task／subtask 的連結記在 `schedule.yaml`，進度檔不另記。
+- **介面**：Project View 加 Schedules 區塊（`New Schedule`），點 Schedule 打開固定分頁（在 `Tasks` 分頁旁）。分頁內是可直接編輯的表格（Task／Subtask、After、Offset、Duration、期間〔相對與實際日期〕、Sessions），改完即重算並存回 `schedule.yaml`；有 subtask 的 Task 工期自動算、不可改。`Add Task`（新建 Task 與進度檔）、`Add Existing Task`、`Add Subtask`、`Add Milestone`；`Show Gantt` 另開視窗顯示甘特圖與 milestone。
+- `schedule.yaml` 草案：
+
+```yaml
+name: PD PCBA 開發
+T: 2027-01-04
+tasks:
+  - task: 需求分析          # 對應 tasks/需求分析.md
+    start: 0
+    duration: 5             # 沒有 subtask → 自己填工期
+    sessions: [<uuid>]
+  - task: 電路
+    after: 需求分析
+    subtasks:               # 有 subtask → 工期＝subtask 的跨度
+      - name: 電路設計
+        duration: 10
+        sessions: [<uuid>]
+      - name: PCB layout
+        after: 電路設計
+        duration: 7
+      - name: 板廠製作
+        after: PCB layout
+        duration: 10
+milestones:
+  - name: EVT
+    day: 35
+```
+- **Wiki 兩層**：原始紀錄（進度檔、小報告、會議紀錄，依日期記發生什麼）＋ 知識條目（`wiki/`，依主題整理的結論，`sources` 指回原始紀錄的檔案與日期標題）。問答先查知識條目，需要細節再依出處讀原始紀錄。
+- `wiki/` 放在各專案內、隨專案進 git；Keel 搜尋時跨專案查。只收 Keel 管理的文件；舊專案之後以「wiki 化」轉換。
+- **知識條目何時產生**：按 `Add to Wiki`（session 中隨時）或 `End Session` 時，Claude 依本 session 寫進進度檔的紀錄（不靠對話記憶）提議條目，使用者確認後才寫入。
+- **防漏**：Wiki 頁面的 `Pending` 列出未整理的紀錄（進度檔 session 段落、小報告、會議紀錄中，沒被任何條目 `sources` 引用、也沒標成「不需要」的）；「不需要」記在 `wiki/_reviewed.yaml`。
+- 按鈕：`Add to Wiki`、`Pending`、`Wikify`（把舊文件轉成 keel-wiki 格式）。
+- 知識條目格式（草案）：
+
+```markdown
+---
+title: PCB 板廠交期
+tags: [PCB, 板廠]
+project: PD
+sources:
+  - file: tasks/電路.md
+    entry: "2026-12-18 10:30 · session …"
+updated: 2026-12-18
+---
+## 結論
+## 細節
+```
 
 ## 已決定
 - 進度檔放在專案主資料夾的 `tasks/` 底下，檔名用中文 Task 名稱。

@@ -80,5 +80,11 @@
 - 2026-12-17：**Task 加上目標、狀態切換、Delete、session 標題**：實測發現建立 Task 後沒地方寫目的，第一個 session 只能回「尚未定義」；清單也只看得到一句 summary，看不到各 session 做了什麼。改為：`New Task` 表單填名稱＋目標（寫入進度檔「## 目標」，由使用者決定、Claude 不自行改）；展開 Task 顯示目標、現況與結論、各 session 的一句話標題與紀錄（標題由 Claude 依系統提示更新）；點狀態標籤切換 Active／Paused／Done，Done 收在最下面；`⋯` → `Edit Goal`／`Delete`（有執行中 session 時擋下，確認視窗說明只有 commit 過才救得回）。
 - 2026-12-17：**`tasks/_index.md` 改為監看檔案自動更新**：原本只在 Keel 建 Task／開 session 時重新產生，Claude 改了進度檔的 frontmatter 後總覽會落後。改成 Keel 讀過專案的 Task 清單後就用 `fs.watch` 監看 `tasks/`，任一 Task 檔變動（300 ms 內合併）即重新產生 `_index.md`，並通知畫面重繪 Project View。忽略 `_index.md` 自身的事件以免迴圈。
 
+- 2026-12-18：**下一階段（v0.2）方向**：先讓自己用得順，打包成 `.exe` 放最後。新增兩個頁面：**Schedule**（時程：甘特圖、milestone、會議紀錄、小報告）與 **Wiki**（對 Keel 管理的文件提問，回答附出處）。順序：文件架構 → Schedule → Wiki。文件架構與已定規則見 [`docs/glossary.md`](docs/glossary.md)「文件架構：Schedule 與 Wiki」；`schedule.yaml` 用 YAML；時間用日曆天，甘特圖對應實際日曆（含週末、國定假日），工期由使用者自行調整。Wiki 知識條目在 `Add to Wiki` 或 `End Session` 時由 Claude 依進度檔提議、使用者確認；`Pending` 列出未被條目引用的紀錄防止遺漏。Schedule 支援相依關係（`after`，前一項延期後面自動推）；milestone 固定在 T+n；同一個 Task 可加進多個 Schedule。
+- 2026-12-18：**Schedule 技術選型**：
+  - **甘特圖自己用 SVG 畫**。理由：時間軸上可點擊的小報告標記只有商業版套件現成支援（dhtmlx-gantt 的 `addTaskLayer` 屬 PRO，見 [editions comparison](https://docs.dhtmlx.com/gantt/guides/editions-comparison/)）；我們的甘特圖唯讀、兩層、以天為單位，自己畫可控且不加依賴。排除：frappe-gantt（無階層、里程碑）、vis-timeline（無依賴箭頭）、Google Charts（無法離線）、apexcharts（授權複雜）、Bryntum（商業授權）。
+  - **YAML 用 [`yaml`](https://github.com/eemeli/yaml)**（ISC）：寫回時保留註解與空行；`js-yaml` 不支援（[#624](https://github.com/nodeca/js-yaml/issues/624)）。
+  - **國定假日**：內建 2017–2027 資料（來源：行政院人事行政總處「政府行政機關辦公日曆表」，[data.gov.tw/dataset/14718](https://data.gov.tw/dataset/14718)，[政府資料開放授權條款](https://data.gov.tw/license)，須標示出處）；`Refresh` 從 [ruyut/TaiwanCalendar](https://github.com/ruyut/TaiwanCalendar) 的固定網址更新，失敗時用內建資料；可手動新增／覆寫單日；沒資料的年份只標週末。存成 `holidays/<國家>/<年>.json`，目前只做台灣。待驗證：官方「是否放假」欄位是否已含週末與補班。
+
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）
