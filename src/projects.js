@@ -11,7 +11,7 @@ const norm = (p) => path.resolve(p).toLowerCase();
 class ProjectStore {
   constructor(file) {
     this.file = file; // <userData>/projects.json
-    this.data = { added: [], hidden: [] };
+    this.data = { added: [], hidden: [], noRules: [] };
     try {
       Object.assign(this.data, JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch { /* 第一次執行，尚無設定檔 */ }
@@ -35,6 +35,16 @@ class ProjectStore {
     this.data.added = this.data.added.filter((p) => norm(p) !== k);
     if (!this.data.hidden.some((p) => norm(p) === k)) this.data.hidden.push(dir);
     this.save();
+  }
+
+  // 使用者對這個專案按過「不要加 Keel 規則」
+  skipRules(dir) {
+    if (!this.rulesSkipped(dir)) this.data.noRules.push(dir);
+    this.save();
+  }
+
+  rulesSkipped(dir) {
+    return this.data.noRules.some((p) => norm(p) === norm(dir));
   }
 
   list() {

@@ -1,5 +1,5 @@
 // Keel 主程序：建立視窗、管理多個 session 的 pty（terminal 後端）、專案清單、檔案與外部程式
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -7,7 +7,9 @@ const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 const pty = require('node-pty');
 const { ProjectStore } = require('./projects');
+const pkg = require('../package.json');
 const tasks = require('./tasks');
+const rules = require('./rules');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
 function findClaude() {
@@ -36,8 +38,20 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+}
+
+// 視窗上方的選單：只有 Version，列出開發者、版本號與版本日期（來自 package.json）
+function createMenu() {
+  const info = (label) => ({ label, enabled: false });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{
+    label: 'Version',
+    submenu: [
+      info(`Developer: ${pkg.author}`),
+      info(`Version: ${pkg.version}`),
+      info(`Date: ${pkg.versionDate}`),
+    ],
+  }]));
 }
 
 const send = (channel, ...args) => {
@@ -82,6 +96,15 @@ ipcMain.handle('tasks:create', (_e, dir, name, goal) => attempt(() => {
 ipcMain.handle('tasks:setGoal', (_e, dir, name, goal) => attempt(() => tasks.setGoal(dir, name, goal)));
 ipcMain.handle('tasks:setStatus', (_e, dir, name, status) => attempt(() => tasks.setStatus(dir, name, status)));
 ipcMain.handle('tasks:delete', (_e, dir, name) => attempt(() => tasks.deleteTask(dir, name)));
+// ---- CLAUDE.md 裡的 Keel 規則：改使用者的檔案前，畫面先讓使用者看內容並確認 ----
+ipcMain.handle('rules:status', (_e, dir) => ({
+  state: rules.rulesStatus(dir),
+  skipped: store.rulesSkipped(dir),
+  block: rules.RULES_BLOCK,
+}));
+ipcMain.handle('rules:apply', (_e, dir) => attempt(() => rules.applyRules(dir)));
+ipcMain.handle('rules:skip', (_e, dir) => store.skipRules(dir));
+
 ipcMain.handle('tasks:prompt', (_e, kind, task, sessionId) =>
   (kind === 'end' ? tasks.endPrompt : tasks.commitPrompt)(task, sessionId));
 ipcMain.handle('tasks:open', (_e, dir, name) => openInVSCode(path.join(dir, 'tasks', `${name}.md`)));
@@ -158,6 +181,7 @@ ipcMain.handle('folder:reveal', (_e, dir) => shell.openPath(dir));
 
 app.whenReady().then(() => {
   store = new ProjectStore(path.join(app.getPath('userData'), 'projects.json'));
+  createMenu();
   createWindow();
 });
 

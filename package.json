@@ -1,6 +1,8 @@
 {
   "name": "keel",
   "version": "0.0.1",
+  "versionDate": "2026-12-17",
+  "author": "bowen",
   "description": "Desktop IDE that wraps Claude Code sessions with project and task management",
   "main": "src/main.js",
   "license": "MIT",

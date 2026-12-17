@@ -225,7 +225,7 @@ function goalEditor(value, onSave, onCancel) {
 async function renderProjectView() {
   const project = openProjects.get(activeProject);
   const view = $('project-view');
-  const tasks = await keel.listTasks(project.path);
+  const [tasks, rules] = await Promise.all([keel.listTasks(project.path), keel.rulesStatus(project.path)]);
   if (activeTab.get(activeProject) !== TASKS_TAB || openProjects.get(activeProject) !== project) return;
   const rerender = () => renderProjectView();
 
@@ -366,6 +366,7 @@ async function renderProjectView() {
       el('span', { className: 'spacer' }),
       button('New Task', () => { creating = true; rerender(); }, { className: 'primary' }),
       button('New Session（未歸類）', () => newSession(project))),
+    rulesBanner(project, rules, rerender),
     form,
     tasks.length ? el('div', { className: 'task-list' },
       ...working.map(taskRow),
@@ -373,6 +374,39 @@ async function renderProjectView() {
       ...(showDone ? done.map(taskRow) : []))
       : creating ? null : el('div', { className: 'empty', textContent: '這個專案還沒有 Task。按 New Task 建立第一個。' }),
   ].filter(Boolean));
+}
+
+// CLAUDE.md 沒有 Keel 規則（或是舊版）時的提示列：先讓使用者看內容，按了才寫入
+const rulesPreview = new Set(); // 展開規則內容的專案路徑
+
+function rulesBanner(project, rules, rerender) {
+  if (rules.state === 'ok' || (rules.skipped && rules.state !== 'outdated')) return null;
+  const text = {
+    'missing': 'CLAUDE.md 還沒有 Keel 規則。加入後，不透過 Keel、直接開 claude 時，Claude 也會先讀 tasks/ 的進度檔並照格式寫紀錄。',
+    'missing-file': '這個專案沒有 CLAUDE.md。加入 Keel 規則會建立一個只含這段規則的 CLAUDE.md。',
+    'outdated': 'CLAUDE.md 裡的 Keel 規則是舊版。更新只會改寫標記之間的那一段，其他內容不動。',
+  }[rules.state];
+  const open = rulesPreview.has(project.path);
+  const apply = async () => {
+    const r = await keel.applyRules(project.path);
+    if (!r.ok) return alert(r.error);
+    rulesPreview.delete(project.path);
+    rerender();
+  };
+  return el('div', { className: 'rules-banner' },
+    el('div', { className: 'rules-banner-row' },
+      el('span', { className: 'rules-banner-text', textContent: text }),
+      button(open ? 'Hide Preview' : 'Preview', () => {
+        if (open) rulesPreview.delete(project.path);
+        else rulesPreview.add(project.path);
+        rerender();
+      }),
+      button(rules.state === 'outdated' ? 'Update CLAUDE.md' : 'Add to CLAUDE.md', apply, { className: 'primary' }),
+      rules.state === 'outdated' ? null : button("Don't Ask Again", async () => {
+        await keel.skipRules(project.path);
+        rerender();
+      })),
+    open ? el('pre', { className: 'rules-preview', textContent: rules.block }) : null);
 }
 
 // Delete：有執行中的 session 先擋下；確認後刪除進度檔與附件資料夾

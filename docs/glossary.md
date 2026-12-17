@@ -49,6 +49,8 @@ Project Panel（專案面板）
 | 工具列 | Toolbar | — | Session 畫面最上方一列：目前專案名稱與路徑、`Commit & Push`、`End Session`（這兩個只在 session 分頁出現）、`New Session` | — |
 | 側邊欄 | Sidebar | `← Projects` | Session 畫面左側：最上方按鈕回到 Project Panel；下方列出**有 session 的專案**（Open Projects），點選切到該專案最後使用的分頁。回到 Project Panel 不會結束 session | — |
 | Session 分頁 | Session tab | `Session N`、`+` | Terminal 上方的分頁列，列出**目前專案**的所有 session（像 terminal 分頁）；`+` 開新 session，✕ 結束並關閉 | — |
+| Keel 規則 | Keel rules | `Add to CLAUDE.md`、`Update CLAUDE.md`、`Don't Ask Again` | Keel 寫進專案 `CLAUDE.md` 的一段規則（用 `<!-- keel:start -->`／`<!-- keel:end -->` 包住），讓不透過 Keel、直接開 `claude` 時也會讀寫進度檔。專案沒有、或是舊版時，Project View 最上方出現提示列，使用者看過內容（`Preview`）按下才寫入；Keel 只改寫標記之間，其他內容不動。`Don't Ask Again` 記在 `<userData>/projects.json` 的 `noRules` | — |
+| 版本選單 | Version menu | `Version` | 視窗最上方的選單，列出開發者（`Developer`）、版本號（`Version`）與版本日期（`Date`），資料來自 `package.json` 的 `author`、`version`、`versionDate`。發新版時改這三個欄位 | About |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 
 > 已移除：`Change Folder`（雛型暫代功能，2026-12-17 由 Project Panel 取代）；`Open in VS Code` 與 Workspace 檔（2026-12-17，使用者實際用起來覺得沒用）。
@@ -74,7 +76,7 @@ Project Panel（專案面板）
 
 ```
 <主資料夾>/
-├─ CLAUDE.md          ① 規則層：專案規則 ＋「開始前先讀 tasks/_index.md；結論寫回對應 Task 檔」
+├─ CLAUDE.md          ① 規則層：專案規則 ＋ Keel 規則（使用者確認後由 Keel 加入，內容見 src/rules.js）
 └─ tasks/
    ├─ _index.md       ② 總覽層（Task index）：Keel 自動產生
    ├─ 電路檢查.md      ③ Task 層（進度檔）：每個 Task 一份，檔名＝Task 名稱（可用中文）

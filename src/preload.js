@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('keel', {
   deleteTask: (dir, name) => ipcRenderer.invoke('tasks:delete', dir, name),
   openTaskFile: (dir, name) => ipcRenderer.invoke('tasks:open', dir, name),
   taskPrompt: (kind, task, sessionId) => ipcRenderer.invoke('tasks:prompt', kind, task, sessionId),
+  rulesStatus: (dir) => ipcRenderer.invoke('rules:status', dir),
+  applyRules: (dir) => ipcRenderer.invoke('rules:apply', dir),
+  skipRules: (dir) => ipcRenderer.invoke('rules:skip', dir),
   onTasksChanged: (fn) => ipcRenderer.on('tasks:changed', (_e, dir) => fn(dir)),
 
   startSession: (cwd, cols, rows, mode) => ipcRenderer.invoke('session:start', { cwd, cols, rows, mode }),
