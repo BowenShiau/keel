@@ -320,7 +320,11 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
 
 - 執行：`npm start`。改了任何程式碼都要關掉 Keel 再重開（目前沒有重新整理的快捷鍵）。
 - 語法檢查：`node --check src/<檔案>.js`。
-- **測試**：目前 repo 裡**沒有**自動化測試。MVP 期間用暫存資料夾跑的單元測試（`tasks.js`、`rules.js`），以及用暫存 userData＋示範專案自動操作介面並截圖的 demo 腳本，都放在開發用的暫存區，沒有進版控。之後可以整理成 `test/` 並加上 `npm test`。
+- **測試**：`npm test`（Node 內建的 `node:test`，不需額外套件）。
+  - `test/tasks.test.js`：進度檔讀寫、名稱檢查、session 標題與紀錄解析、狀態、Delete、`_index.md` 與 `.gitignore`、監看、各種提示詞。
+  - `test/rules.test.js`：Keel 規則的加入、更新、保留 CRLF 與原內容。
+  - 每個測試都在自己的暫存資料夾操作，不碰真實專案。
+  - 介面（`renderer.js`）目前沒有自動化測試；MVP 期間是用暫存 userData＋示範專案自動操作 Electron 並截圖人工檢查，那些腳本沒有進版控。
 - 版本號：發新版時改 `package.json` 的 `version` 與 `versionDate`，`Version` 選單會跟著變。
 - 規則與慣例：見 [`../CLAUDE.md`](../CLAUDE.md)（用詞照詞彙表、決策記進 README、安裝記進 `setup.md`、不寫入個人或機密資訊）。
 - 修改提示詞（`taskPrompt`、`commitPrompt`、`endPrompt`、Keel 規則）後，已經開著的 session 不會自動拿到新版：新 session 與 `Resume` 才會；Keel 規則要按 `Update CLAUDE.md`。
