@@ -74,9 +74,9 @@ function readTasks(projectDir) {
 
 function createTask(projectDir, name, goal = '') {
   name = name.trim();
-  if (!name || INVALID_NAME.test(name) || name === INDEX.slice(0, -3)) {
-    throw new Error('Task 名稱不可空白，也不能含有 \\ / : * ? " < > |');
-  }
+  if (!name) throw new Error('Task 名稱不可空白');
+  if (INVALID_NAME.test(name)) throw new Error('Task 名稱不能含有 \\ / : * ? " < > |');
+  if (name === INDEX.slice(0, -3)) throw new Error(`「${name}」是 Keel 保留的名稱（tasks/${INDEX} 是自動產生的 Task 總覽），請換一個`);
   const file = taskFile(projectDir, name);
   if (fs.existsSync(file)) throw new Error(`Task「${name}」已經存在`);
   fs.mkdirSync(tasksDir(projectDir), { recursive: true });
