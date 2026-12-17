@@ -197,7 +197,9 @@ const UNASSIGNED_PROMPT = [
 ].join('\n');
 
 // Commit & Push／End Session：Keel 把這段指令送進 session，由 Claude 更新進度檔並 commit + push
+// _index.md 由 Keel 監看 tasks/ 後延遲約 300 ms 才重新產生，改完進度檔立刻 git add 會包到舊的 index
 const GIT_STEPS = [
+  'commit 前若剛改過 tasks/ 底下的進度檔，先等約 1 秒，確認 tasks/_index.md 已由 Keel 自動更新成新的 summary（不要手動編輯它），再一起 commit。',
   '把目前所有尚未 commit 的變更 commit（commit 訊息依這次的變更內容撰寫），再 push 到目前分支的遠端。',
   '這個資料夾不是 git repo、沒有遠端、或 push 失敗時，停下來說明原因；不要 force push、不要改寫歷史、不要自行建立遠端或分支。',
 ];

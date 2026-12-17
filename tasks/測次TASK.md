@@ -43,3 +43,4 @@ test task
 - 讀取進度檔：目標已定義（測試 Keel 的 Task 功能），4 項已確認、6 項待在介面實測。結論：下一步從「`_index.md` 自動產生／監看更新」開始實測。
 - 實測 `_index.md`：開這個 session 後 index 在 21:34:52 重新產生，2 個 Task 的 summary 都正確 → ✅。接著用 `sed` 改本檔 summary，`_index.md` 約 315 ms 後自動更新成新的 summary → 監看功能在實際執行的 Keel 裡運作正常 ✅。Project View 畫面重繪需使用者用眼睛確認。
 - 實測 `End Session`：收到 Keel 送來的指令，Task 名稱與 session UUID 都正確。依指令更新進度檔（status 維持 Active，因為還有測試項目沒做），commit 所有變更並 push。
+- 發現時序問題：改完進度檔立刻 `git add`，Keel 要 300 ms 後才重新產生 `_index.md`，第一個 commit 包到舊的 index（多補了 `55c1b19`）。使用者同意後修改 `src/tasks.js` 的 `GIT_STEPS`：commit 前先等約 1 秒，確認 `_index.md` 已自動更新。`Commit & Push` 也共用這段指令，兩者都適用。已用 node 印出指令確認內容正確；需重啟 Keel 才會生效。
