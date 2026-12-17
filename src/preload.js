@@ -6,7 +6,15 @@ contextBridge.exposeInMainWorld('keel', {
   addProject: () => ipcRenderer.invoke('projects:add'),
   removeProject: (dir) => ipcRenderer.invoke('projects:remove', dir),
 
-  startSession: (cwd, cols, rows) => ipcRenderer.invoke('session:start', { cwd, cols, rows }),
+  listTasks: (dir) => ipcRenderer.invoke('tasks:list', dir),
+  createTask: (dir, name, goal) => ipcRenderer.invoke('tasks:create', dir, name, goal),
+  setTaskGoal: (dir, name, goal) => ipcRenderer.invoke('tasks:setGoal', dir, name, goal),
+  setTaskStatus: (dir, name, status) => ipcRenderer.invoke('tasks:setStatus', dir, name, status),
+  deleteTask: (dir, name) => ipcRenderer.invoke('tasks:delete', dir, name),
+  openTaskFile: (dir, name) => ipcRenderer.invoke('tasks:open', dir, name),
+  onTasksChanged: (fn) => ipcRenderer.on('tasks:changed', (_e, dir) => fn(dir)),
+
+  startSession: (cwd, cols, rows, mode) => ipcRenderer.invoke('session:start', { cwd, cols, rows, mode }),
   killSession: (id) => ipcRenderer.invoke('session:kill', id),
   input: (id, data) => ipcRenderer.send('pty:input', id, data),
   resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),

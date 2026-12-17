@@ -1,14 +1,33 @@
-// Keel 畫面：Project Panel（啟動畫面）與 Session 畫面（Sidebar ＋ Terminal ＋ Composer）
+// Keel 畫面：Project Panel（啟動畫面）與 Session 畫面（Sidebar ＋ 分頁 ＋ Project View／Terminal ＋ Composer）
 const $ = (id) => document.getElementById(id);
 const input = $('input');
 const hint = $('hint');
 
-const sessions = new Map(); // session id → { id, no, project, term, fit, el, startedAt, ended }
-let activeId = null;
-const lastActive = new Map(); // 專案路徑 → 該專案最後使用的 session id
-const sessionCounter = new Map(); // 專案路徑 → 已開過幾個 session（分頁編號用）
+const TASKS_TAB = 'tasks'; // 每個專案固定的第一個分頁：Project View（Task 清單）
+
+const openProjects = new Map(); // 專案路徑 → project（Sidebar 順序）
+const activeTab = new Map(); // 專案路徑 → TASKS_TAB 或 session id
+const sessions = new Map(); // session id → { id, sessionId, no, label, task, project, term, fit, el, startedAt, ended }
+const sessionCounter = new Map(); // 專案路徑 → 已開過幾個未歸類 session（分頁編號用）
+let activeProject = null; // 目前專案路徑
 
 const sessionsOf = (projectPath) => [...sessions.values()].filter((s) => s.project.path === projectPath);
+const currentSession = () => sessions.get(activeTab.get(activeProject));
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+function button(text, onClick, props = {}) {
+  const b = el('button', { textContent: text, ...props });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick(e);
+  });
+  return b;
+}
 
 // ---------------- Project Panel ----------------
 
@@ -21,7 +40,6 @@ function showPanel() {
 function showSessions() {
   $('panel-view').classList.add('hidden');
   $('session-view').classList.remove('hidden');
-  refitActive();
 }
 
 function timeAgo(ms) {
@@ -43,12 +61,6 @@ function taskSummary(tasks) {
     .join(' · ');
 }
 
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter((c) => c != null));
-  return node;
-}
-
 async function renderProjects() {
   const list = $('project-list');
   const projects = await keel.listProjects();
@@ -59,12 +71,10 @@ async function renderProjects() {
   }
   for (const p of projects) {
     const live = sessionsOf(p.path).filter((s) => !s.ended).length;
-    const remove = el('button', { className: 'card-remove', textContent: '✕', title: '從清單移除（不會刪除資料夾）' });
-    remove.addEventListener('click', async (e) => {
-      e.stopPropagation();
+    const remove = button('✕', async () => {
       await keel.removeProject(p.path);
       renderProjects();
-    });
+    }, { className: 'card-remove', title: '從清單移除（不會刪除資料夾）' });
     const card = el('div', { className: `card${p.exists ? '' : ' missing'}` },
       el('div', { className: 'card-head' },
         el('span', { className: 'card-name', textContent: p.name }),
@@ -76,8 +86,8 @@ async function renderProjects() {
       el('div', { className: 'card-meta' },
         el('span', { textContent: taskSummary(p.tasks) }),
         p.lastUsed ? el('span', { textContent: `上次使用 ${timeAgo(p.lastUsed)}` }) : null));
-    // 已有 session 的專案 → 回到它的 session；沒有的 → 開新 session（Project View 完成前的暫時做法）
-    if (p.exists) card.addEventListener('click', () => (sessionsOf(p.path).length ? openProject(p.path) : newSession(p)));
+    // 已有 session → 回到最後使用的分頁；沒有 → 進入 Project View
+    if (p.exists) card.addEventListener('click', () => openProject(p));
     list.append(card);
   }
 }
@@ -87,6 +97,301 @@ $('add-project').addEventListener('click', async () => {
 });
 $('refresh-projects').addEventListener('click', renderProjects);
 $('back-to-panel').addEventListener('click', showPanel);
+
+// ---------------- 專案與分頁 ----------------
+
+function openProject(project) {
+  openProjects.set(project.path, project);
+  activeProject = project.path;
+  showSessions();
+  const tab = activeTab.get(project.path);
+  const list = sessionsOf(project.path);
+  if (tab !== undefined && (tab === TASKS_TAB || sessions.has(tab))) selectTab(tab);
+  else selectTab(list.length ? list[list.length - 1].id : TASKS_TAB);
+}
+
+function selectTab(tab) {
+  activeTab.set(activeProject, tab);
+  const onTasks = tab === TASKS_TAB;
+  $('project-view').classList.toggle('hidden', !onTasks);
+  for (const s of sessions.values()) s.el.classList.toggle('hidden', s.id !== tab);
+  const project = openProjects.get(activeProject);
+  $('project-name').textContent = project.name;
+  $('project-path').textContent = project.path;
+  $('project-path').title = project.path;
+  renderSidebar();
+  renderTabs();
+  if (onTasks) renderProjectView();
+  else {
+    refitActive();
+    input.focus();
+  }
+}
+
+function closeProject(projectPath) {
+  const list = sessionsOf(projectPath).filter((s) => !s.ended);
+  const name = openProjects.get(projectPath).name;
+  if (list.length && !confirm(`關閉「${name}」會結束 ${list.length} 個執行中的 session，確定？`)) return;
+  for (const s of sessionsOf(projectPath)) disposeSession(s);
+  openProjects.delete(projectPath);
+  activeTab.delete(projectPath);
+  if (activeProject !== projectPath) return renderSidebar();
+  const next = [...openProjects.values()].pop();
+  if (next) openProject(next);
+  else {
+    activeProject = null;
+    showPanel();
+  }
+}
+
+// Sidebar：開啟中的專案
+function renderSidebar() {
+  const ul = $('open-projects');
+  ul.replaceChildren();
+  for (const project of openProjects.values()) {
+    const list = sessionsOf(project.path);
+    const live = list.filter((s) => !s.ended).length;
+    const li = el('li', { className: project.path === activeProject ? 'active' : '', title: project.path },
+      el('span', { className: 'open-project-name', textContent: project.name }),
+      list.length ? el('span', { className: 'open-project-count', textContent: live === list.length ? `${live}` : `${live}/${list.length}` }) : null,
+      button('✕', () => closeProject(project.path), { className: 'open-project-close', title: '關閉這個專案' }));
+    li.addEventListener('click', () => openProject(project));
+    ul.append(li);
+  }
+}
+
+// 分頁：Tasks（Project View）＋ 目前專案的 session
+function renderTabs() {
+  const nav = $('tabs');
+  nav.replaceChildren();
+  const tab = activeTab.get(activeProject);
+  const tasksTab = el('div', { className: `tab tab-tasks${tab === TASKS_TAB ? ' active' : ''}`, textContent: 'Tasks' });
+  tasksTab.addEventListener('click', () => selectTab(TASKS_TAB));
+  nav.append(tasksTab);
+  for (const s of sessionsOf(activeProject)) {
+    const time = s.startedAt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+    const t = el('div', {
+      className: ['tab', s.id === tab && 'active', s.ended && 'ended'].filter(Boolean).join(' '),
+      title: `開始於 ${time}${s.task ? ` · Task：${s.task}` : ''}${s.ended ? '（已結束）' : ''}\nsession ${s.sessionId}`,
+    }, el('span', { textContent: s.label }),
+    button('✕', () => closeSession(s.id), { className: 'tab-close', title: '結束並關閉這個 session' }));
+    t.addEventListener('click', () => selectTab(s.id));
+    nav.append(t);
+  }
+  nav.append(button('+', () => newSession(openProjects.get(activeProject)), { className: 'tab-new', title: 'New Session（未歸類）' }));
+}
+
+// ---------------- Project View（Task 清單） ----------------
+
+const STATUSES = ['Active', 'Paused', 'Done'];
+const expanded = new Set(); // 展開的 Task：`${專案路徑}|${Task 名稱}`
+const expandedNotes = new Set(); // 展開紀錄的 session UUID
+const doneOpen = new Set(); // 展開了 Done 區的專案路徑
+let creating = false; // New Task 表單是否開著
+let editingGoal = null; // 正在改目標的 Task key
+
+const liveSessionsOfTask = (projectPath, name) =>
+  [...sessions.values()].filter((s) => s.project.path === projectPath && s.task === name && !s.ended);
+
+// 小型下拉選單：點選項或點其他地方就關閉
+function popupMenu(anchor, items) {
+  document.querySelector('.menu')?.remove();
+  const menu = el('div', { className: 'menu' });
+  for (const { label, onClick, danger, checked } of items) {
+    menu.append(button(`${checked ? '✓ ' : ''}${label}`, () => {
+      menu.remove();
+      onClick();
+    }, { className: `menu-item${danger ? ' danger' : ''}` }));
+  }
+  const r = anchor.getBoundingClientRect();
+  menu.style.top = `${r.bottom + 2}px`;
+  menu.style.right = `${window.innerWidth - r.right}px`;
+  document.body.append(menu);
+  setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }));
+}
+
+// 多行文字框：Ctrl+Enter 確定、Esc 取消
+function goalEditor(value, onSave, onCancel) {
+  const area = el('textarea', { className: 'task-input goal-input', value, rows: 3,
+    placeholder: '這個 Task 要做什麼、做到什麼程度算完成（可留空，之後再補）' });
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); onSave(area.value); }
+    if (e.key === 'Escape') onCancel();
+  });
+  return area;
+}
+
+async function renderProjectView() {
+  const project = openProjects.get(activeProject);
+  const view = $('project-view');
+  const tasks = await keel.listTasks(project.path);
+  if (activeTab.get(activeProject) !== TASKS_TAB || openProjects.get(activeProject) !== project) return;
+  const rerender = () => renderProjectView();
+
+  // New Task 表單：名稱 ＋ 目標
+  let form = null;
+  if (creating) {
+    const nameInput = el('input', { className: 'task-input', placeholder: 'Task 名稱，例如：電路檢查' });
+    const create = async () => {
+      const r = await keel.createTask(project.path, nameInput.value, goal.value);
+      if (!r.ok) return alert(r.error);
+      creating = false;
+      rerender();
+    };
+    const cancel = () => { creating = false; rerender(); };
+    const goal = goalEditor('', create, cancel);
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); goal.focus(); }
+      if (e.key === 'Escape') cancel();
+    });
+    form = el('div', { className: 'task-form' },
+      el('label', { textContent: '名稱' }), nameInput,
+      el('label', { textContent: '目標' }), goal,
+      el('div', { className: 'task-form-actions' },
+        el('span', { className: 'muted', textContent: 'Ctrl+Enter 建立、Esc 取消' }),
+        el('span', { className: 'spacer' }),
+        button('Cancel', cancel),
+        button('Create', create, { className: 'primary' })));
+    setTimeout(() => nameInput.focus());
+  }
+
+  const taskRow = (t) => {
+    const key = `${project.path}|${t.name}`;
+    const open = expanded.has(key);
+    const toggle = () => {
+      if (open) expanded.delete(key);
+      else expanded.add(key);
+      rerender();
+    };
+
+    const status = button(t.status, (e) => popupMenu(e.currentTarget, STATUSES.map((s) => ({
+      label: s,
+      checked: s === t.status,
+      onClick: async () => {
+        const r = await keel.setTaskStatus(project.path, t.name, s);
+        if (!r.ok) alert(r.error);
+        rerender();
+      },
+    }))), { className: `status status-${t.status.toLowerCase()}`, title: '點一下改狀態' });
+
+    const more = button('⋯', (e) => popupMenu(e.currentTarget, [
+      { label: 'Edit Goal', onClick: () => { expanded.add(key); editingGoal = key; rerender(); } },
+      { label: 'Delete', danger: true, onClick: () => removeTask(project, t) },
+    ]), { className: 'task-more', title: '更多' });
+
+    const head = el('div', { className: 'task-head' },
+      el('span', { className: 'task-caret', textContent: open ? '▾' : '▸' }),
+      el('span', { className: 'task-name', textContent: t.name }),
+      status,
+      el('span', { className: 'task-summary', textContent: t.summary || '（尚無摘要）' }),
+      el('span', { className: 'task-updated', textContent: t.updated }),
+      el('span', { className: 'task-count', textContent: `${t.sessions.length} sessions` }),
+      button('New Session', () => newSession(project, { task: t.name }), { className: 'primary' }),
+      more);
+    head.addEventListener('click', toggle);
+    if (!open) return el('div', { className: 'task' }, head);
+
+    // 展開：目標、現況與結論、各 session
+    let goalBlock;
+    if (editingGoal === key) {
+      const save = async (value) => {
+        const r = await keel.setTaskGoal(project.path, t.name, value);
+        if (!r.ok) return alert(r.error);
+        editingGoal = null;
+        rerender();
+      };
+      const cancel = () => { editingGoal = null; rerender(); };
+      const area = goalEditor(t.goal, save, cancel);
+      goalBlock = el('div', { className: 'task-goal-edit' }, area,
+        el('div', { className: 'task-form-actions' },
+          el('span', { className: 'muted', textContent: 'Ctrl+Enter 儲存、Esc 取消' }),
+          el('span', { className: 'spacer' }),
+          button('Cancel', cancel),
+          button('Save', () => save(area.value), { className: 'primary' })));
+      setTimeout(() => area.focus());
+    } else {
+      goalBlock = el('div', { className: `task-text${t.goal ? '' : ' muted'}`, textContent: t.goal || '尚未定義。按 ⋯ → Edit Goal 填寫，或在 session 裡告訴 Claude。' });
+    }
+
+    const sessionItems = t.sessions.map((s) => {
+      const live = [...sessions.values()].find((x) => x.sessionId === s.id && !x.ended);
+      const notesOpen = expandedNotes.has(s.id);
+      const li = el('li', {},
+        el('div', { className: 'task-session' },
+          el('span', { className: 'task-caret', textContent: s.notes ? (notesOpen ? '▾' : '▸') : '·' }),
+          el('span', { className: 'task-session-when', textContent: s.when }),
+          el('span', { className: `task-session-title${s.title ? '' : ' muted'}`, textContent: s.title || '（還沒有標題）', title: `session ${s.id}` }),
+          live ? button('Go to', () => selectTab(live.id))
+            : button('Resume', () => newSession(project, { resume: s.id, task: t.name }))),
+        notesOpen ? el('div', { className: 'task-text task-scroll task-notes', textContent: s.notes }) : null);
+      if (s.notes) {
+        li.firstChild.addEventListener('click', () => {
+          if (notesOpen) expandedNotes.delete(s.id);
+          else expandedNotes.add(s.id);
+          rerender();
+        });
+      }
+      return li;
+    });
+
+    return el('div', { className: 'task open' }, head,
+      el('div', { className: 'task-body' },
+        el('div', { className: 'task-body-head' },
+          el('h4', { textContent: '目標' }),
+          el('span', { className: 'spacer' }),
+          button('Open File', () => keel.openTaskFile(project.path, t.name), { title: `用 VS Code 開啟 tasks/${t.name}.md` })),
+        goalBlock,
+        el('h4', { textContent: '現況與結論' }),
+        el('div', { className: `task-text task-scroll${t.current ? '' : ' muted'}`, textContent: t.current || '（還沒有結論）' }),
+        el('h4', { textContent: `Sessions（${t.sessions.length}）` }),
+        t.sessions.length ? el('ul', { className: 'task-sessions' }, ...sessionItems)
+          : el('div', { className: 'task-text muted', textContent: '還沒有 session。按 New Session 開始。' })));
+  };
+
+  // Active／Paused 在上；Done 收在最下面可收合的區塊
+  const working = tasks.filter((t) => t.status !== 'Done');
+  const done = tasks.filter((t) => t.status === 'Done');
+  const showDone = doneOpen.has(project.path);
+  const doneHead = el('div', { className: 'done-head', textContent: `${showDone ? '▾' : '▸'} Done（${done.length}）` });
+  doneHead.addEventListener('click', () => {
+    if (showDone) doneOpen.delete(project.path);
+    else doneOpen.add(project.path);
+    rerender();
+  });
+
+  view.replaceChildren(...[
+    el('div', { className: 'pv-header' },
+      el('h2', { textContent: 'Tasks' }),
+      el('span', { className: 'spacer' }),
+      button('New Task', () => { creating = true; rerender(); }, { className: 'primary' }),
+      button('New Session（未歸類）', () => newSession(project))),
+    form,
+    tasks.length ? el('div', { className: 'task-list' },
+      ...working.map(taskRow),
+      done.length ? doneHead : null,
+      ...(showDone ? done.map(taskRow) : []))
+      : creating ? null : el('div', { className: 'empty', textContent: '這個專案還沒有 Task。按 New Task 建立第一個。' }),
+  ].filter(Boolean));
+}
+
+// Delete：有執行中的 session 先擋下；確認後刪除進度檔與附件資料夾
+async function removeTask(project, t) {
+  const live = liveSessionsOfTask(project.path, t.name);
+  if (live.length) {
+    return alert(`「${t.name}」還有 ${live.length} 個執行中的 session，請先關閉那些分頁再刪除。`);
+  }
+  if (!confirm([
+    `刪除 Task「${t.name}」？`,
+    '',
+    `會刪除 tasks/${t.name}.md（以及附件資料夾，如果有的話）。`,
+    '曾經 commit 過的話可以從 git 歷史救回；沒有 commit 過就無法復原。',
+    'Claude 的 session 對話紀錄不會被刪除。',
+  ].join('\n'))) return;
+  const r = await keel.deleteTask(project.path, t.name);
+  if (!r.ok) return alert(r.error);
+  expanded.delete(`${project.path}|${t.name}`);
+  renderProjectView();
+}
 
 // ---------------- Sessions ----------------
 
@@ -112,117 +417,53 @@ function createTerminal() {
   return { term, fit };
 }
 
-async function newSession(project) {
+// mode：{ task } Task 底下的新 session；{ resume, task } 接續；{} 未歸類
+async function newSession(project, mode = {}) {
+  openProjects.set(project.path, project);
+  activeProject = project.path;
   showSessions();
+  $('project-view').classList.add('hidden');
   const { term, fit } = createTerminal();
   const box = el('div', { className: 'term' });
   $('terminals').append(box);
   term.open(box);
   try { fit.fit(); } catch { /* 尚未顯示 */ }
-  const id = await keel.startSession(project.path, term.cols, term.rows);
-  const no = (sessionCounter.get(project.path) || 0) + 1;
-  sessionCounter.set(project.path, no);
-  const s = { id, no, project, term, fit, el: box, startedAt: new Date(), ended: false };
-  sessions.set(id, s);
+  const { id, sessionId } = await keel.startSession(project.path, term.cols, term.rows, mode);
+  let label = mode.task;
+  if (!label) {
+    const no = (sessionCounter.get(project.path) || 0) + 1;
+    sessionCounter.set(project.path, no);
+    label = `Session ${no}`;
+  }
+  sessions.set(id, { id, sessionId, label, task: mode.task, project, term, fit, el: box, startedAt: new Date(), ended: false });
   term.onData((d) => keel.input(id, d));
-  activate(id);
-}
-
-// 切到某個專案：回到它最後使用的 session 分頁
-function openProject(projectPath) {
-  const list = sessionsOf(projectPath);
-  if (!list.length) return;
-  showSessions();
-  const last = lastActive.get(projectPath);
-  activate(list.some((s) => s.id === last) ? last : list[list.length - 1].id);
-}
-
-function activate(id) {
-  activeId = id;
-  for (const s of sessions.values()) s.el.classList.toggle('hidden', s.id !== id);
-  const s = sessions.get(id);
-  if (s) lastActive.set(s.project.path, id);
-  $('project-name').textContent = s ? s.project.name : '';
-  $('project-path').textContent = s ? s.project.path : '';
-  $('project-path').title = s ? s.project.path : '';
-  renderSidebar();
-  renderTabs();
-  refitActive();
-  input.focus();
+  selectTab(id);
 }
 
 function refitActive() {
-  const s = sessions.get(activeId);
+  const s = currentSession();
   if (!s || $('session-view').classList.contains('hidden')) return;
   try { s.fit.fit(); } catch { return; }
   keel.resize(s.id, s.term.cols, s.term.rows);
 }
 new ResizeObserver(refitActive).observe($('terminals'));
 
-async function closeSession(id) {
-  const s = sessions.get(id);
-  if (!s) return;
-  if (!s.ended && !confirm(`結束「${s.project.name}」的 Session ${s.no}？`)) return;
-  await keel.killSession(id);
+function disposeSession(s) {
+  if (!s.ended) keel.killSession(s.id);
   s.term.dispose();
   s.el.remove();
-  sessions.delete(id);
-  if (activeId !== id) {
-    renderSidebar();
-    renderTabs();
-    return;
-  }
-  // 優先留在同一個專案的其他分頁，否則切到別的專案，都沒有就回 Project Panel
-  const next = sessionsOf(s.project.path).pop() || [...sessions.values()].pop();
-  if (next) activate(next.id);
-  else {
-    activeId = null;
-    showPanel();
-  }
+  sessions.delete(s.id);
 }
 
-// Sidebar：有 session 的專案
-function renderSidebar() {
-  const ul = $('open-projects');
-  ul.replaceChildren();
-  const active = sessions.get(activeId);
-  const seen = new Set();
-  for (const s of sessions.values()) {
-    if (seen.has(s.project.path)) continue;
-    seen.add(s.project.path);
-    const list = sessionsOf(s.project.path);
-    const live = list.filter((x) => !x.ended).length;
-    const li = el('li', { className: active?.project.path === s.project.path ? 'active' : '', title: s.project.path },
-      el('span', { className: 'open-project-name', textContent: s.project.name }),
-      el('span', { className: 'open-project-count', textContent: live === list.length ? `${live}` : `${live}/${list.length}` }));
-    li.addEventListener('click', () => openProject(s.project.path));
-    ul.append(li);
-  }
-}
-
-// 分頁：目前專案的 session
-function renderTabs() {
-  const nav = $('tabs');
-  nav.replaceChildren();
-  const active = sessions.get(activeId);
-  if (!active) return;
-  for (const s of sessionsOf(active.project.path)) {
-    const time = s.startedAt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
-    const close = el('button', { className: 'tab-close', textContent: '✕', title: '結束並關閉這個 session' });
-    close.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closeSession(s.id);
-    });
-    const tab = el('div', {
-      className: ['tab', s.id === activeId && 'active', s.ended && 'ended'].filter(Boolean).join(' '),
-      title: `開始於 ${time}${s.ended ? '（已結束）' : ''}`,
-    }, el('span', { textContent: `Session ${s.no}` }), close);
-    tab.addEventListener('click', () => activate(s.id));
-    nav.append(tab);
-  }
-  const add = el('button', { className: 'tab-new', textContent: '+', title: 'New Session' });
-  add.addEventListener('click', () => newSession(active.project));
-  nav.append(add);
+function closeSession(id) {
+  const s = sessions.get(id);
+  if (!s) return;
+  if (!s.ended && !confirm(`結束「${s.label}」這個 session？`)) return;
+  disposeSession(s);
+  if (activeTab.get(s.project.path) !== id) return renderTabs();
+  // 留在同一個專案：切到另一個 session 分頁，沒有就回 Tasks
+  const next = sessionsOf(s.project.path).pop();
+  selectTab(next ? next.id : TASKS_TAB);
 }
 
 keel.onData((id, d) => sessions.get(id)?.term.write(d));
@@ -231,22 +472,24 @@ keel.onExit((id, code) => {
   if (!s) return;
   s.ended = true;
   s.term.write(`\r\n\x1b[90m[session 已結束，exit code ${code}]\x1b[0m\r\n`);
-  renderSidebar();
-  renderTabs();
+  if (s.project.path === activeProject) {
+    renderSidebar();
+    renderTabs();
+  }
+});
+
+// 進度檔被改（例如 Claude 更新了 summary／status）→ 正在看該專案的 Tasks 分頁就重繪
+// 使用者正在 New Task／Edit Goal 表單打字時先不重繪，免得清掉輸入內容
+keel.onTasksChanged((dir) => {
+  const typing = document.activeElement?.classList.contains('task-input') && document.activeElement.value;
+  if (dir === activeProject && activeTab.get(dir) === TASKS_TAB && !typing) renderProjectView();
 });
 
 $('new-session').addEventListener('click', () => {
-  const s = sessions.get(activeId);
-  if (s) newSession(s.project);
+  if (activeProject) newSession(openProjects.get(activeProject));
 });
-$('open-vscode').addEventListener('click', () => {
-  const s = sessions.get(activeId);
-  if (s) keel.openVSCode(s.project.path);
-});
-$('project-path').addEventListener('click', () => {
-  const s = sessions.get(activeId);
-  if (s) keel.revealFolder(s.project.path);
-});
+$('open-vscode').addEventListener('click', () => activeProject && keel.openVSCode(activeProject));
+$('project-path').addEventListener('click', () => activeProject && keel.revealFolder(activeProject));
 
 // ---------------- Composer ----------------
 
@@ -254,9 +497,10 @@ $('project-path').addEventListener('click', () => {
 // claude 有開 bracketed paste 時，整段包起來當成貼上（換行不會被當成送出）；
 // 否則直接送出，換行字元 \n 等同 Ctrl+J（Claude Code 的換行鍵）。最後補一個 Enter 送出。
 function send() {
-  const s = sessions.get(activeId);
+  const s = currentSession();
   const text = input.value.replace(/\r\n/g, '\n').trimEnd();
-  if (!s || s.ended || !text) return;
+  if (!text) return;
+  if (!s || s.ended) return flash('請先開啟或切換到一個執行中的 session');
   if (s.term.modes.bracketedPasteMode) {
     keel.input(s.id, '\x1b[200~' + text.replace(/\n/g, '\r') + '\x1b[201~');
   } else {
@@ -271,7 +515,7 @@ function send() {
 function flash(msg) {
   hint.textContent = msg;
   clearTimeout(flash.t);
-  flash.t = setTimeout(() => (hint.textContent = 'Ctrl+Enter 送出'), 1500);
+  flash.t = setTimeout(() => (hint.textContent = 'Ctrl+Enter 送出'), 2000);
 }
 
 input.addEventListener('keydown', (e) => {

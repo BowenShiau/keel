@@ -35,6 +35,14 @@
   - 多行輸入：`Ctrl+J` 或 `\`+Enter 所有 terminal 可用；Shift+Enter 需 Windows Terminal 1.25+（[terminal-config](https://code.claude.com/docs/en/terminal-config.md#enter-multiline-prompts)）
   - 關聯資料夾：`--add-dir` / `permissions.additionalDirectories`；預設不載入其 CLAUDE.md，需 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`（[memory](https://code.claude.com/docs/en/memory.md#load-from-additional-directories)）
   - 訂閱登入下 `claude -p` / Agent SDK 用訂閱額度（[support](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-plan)）
+  - Task ↔ Session 串接可用的 CLI 參數（[cli-reference](https://code.claude.com/docs/en/cli-reference.md)、[sessions](https://code.claude.com/docs/en/sessions.md)、[hooks](https://code.claude.com/docs/en/hooks.md)）：
+    - `--session-id <uuid>`：啟動時指定 session ID → Keel 事先產生 UUID，就知道 ID
+    - `--name` / `-n`：session 顯示名稱（`/resume` 清單與 terminal 標題）
+    - `claude "query"`：以初始 prompt 啟動互動模式（是否自動送出待實測）
+    - `--append-system-prompt`：互動模式可用；resume 時沿用記錄下來的 prompt
+    - `--resume <session-id>`：可在任何目錄執行
+    - `SessionEnd` hook：輸入含 `session_id`、`transcript_path`、`cwd`、`reason`；預設 timeout 1.5 秒
+    - 文件提醒 transcript JSONL 格式不保證穩定，宜用 hook／statusline 輸入
 - 2026-12-17：**概念與記憶管理定案**：Project → Task → Session 三層；每個 Task 一份進度檔放 `tasks/`，不依賴 transcript。詳見 [`docs/glossary.md`](docs/glossary.md)（用詞唯一依據）。
 - 2026-12-17：**MVP 範圍定案**：
   1. Project Panel（手動加入 ＋ 讀 `~/.claude/projects` 自動帶入；顯示 Task 數與狀態）
@@ -55,6 +63,13 @@
   - 語言設定：每個專案不同 → 交給 Claude 判斷產生、使用者確認（第二版）。
   - 待查證：Python 直譯器設定鍵名、Verilog 擴充套件與 ctags 需求（作者目前使用的 Verilog 擴充套件待確認）。
 - 2026-12-17：**與 cc-status-dashboard 的關係**：不整合，只參考它讀 `~/.claude/projects` 的做法來實作 Project Panel 的自動帶入。
+
+- 2026-12-17：**Project View 設計**：放在 Session 畫面裡（Sidebar 選專案 → 右側先顯示 Task 清單，開 session 後才有分頁與 Terminal；有問題再改）。`New Task` MVP 只做手動輸入名稱，Claude 建議名稱放第二版。已有 session 的專案，點卡片仍直接回到 session 分頁。
+  - Task 下開 session：Keel 產生 UUID → `claude --session-id <uuid> --name "<Task>" --append-system-prompt "<先讀 tasks/<Task>.md…>"`，並把 session ID 記入進度檔供 `Resume`。
+  - `End Session` 由 Keel 在 session 關閉前送指令給 Claude（更新進度檔 → commit → push），不依賴 `SessionEnd` hook（1.5 秒 timeout）。
+- 2026-12-17：**跨專案交接（第二版）**：使用情境是對方 session 通常開著，例如在 PD session 請 Claude 告訴 AIO session 照同樣格式寫文件。做法沿用 Claude Code 內建的 session 間傳訊息（Keel 裡的 session 就是一般的 `claude`，現在就能用）；Keel 第二版只需讓使用者看得出每個分頁的收訊名稱（如 `main-3f`）。收訊名稱怎麼產生、`--name` 是否影響它，待實測。交接箱（對方未開時）與 `Send to…` 暫不做。
+- 2026-12-17：**Task 加上目標、狀態切換、Delete、session 標題**：實測發現建立 Task 後沒地方寫目的，第一個 session 只能回「尚未定義」；清單也只看得到一句 summary，看不到各 session 做了什麼。改為：`New Task` 表單填名稱＋目標（寫入進度檔「## 目標」，由使用者決定、Claude 不自行改）；展開 Task 顯示目標、現況與結論、各 session 的一句話標題與紀錄（標題由 Claude 依系統提示更新）；點狀態標籤切換 Active／Paused／Done，Done 收在最下面；`⋯` → `Edit Goal`／`Delete`（有執行中 session 時擋下，確認視窗說明只有 commit 過才救得回）。
+- 2026-12-17：**`tasks/_index.md` 改為監看檔案自動更新**：原本只在 Keel 建 Task／開 session 時重新產生，Claude 改了進度檔的 frontmatter 後總覽會落後。改成 Keel 讀過專案的 Task 清單後就用 `fs.watch` 監看 `tasks/`，任一 Task 檔變動（300 ms 內合併）即重新產生 `_index.md`，並通知畫面重繪 Project View。忽略 `_index.md` 自身的事件以免迴圈。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

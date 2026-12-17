@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { readTasks } = require('./tasks');
 
 const CLAUDE_PROJECTS = path.join(os.homedir(), '.claude', 'projects');
 
@@ -102,26 +103,6 @@ function readCwd(file) {
     if (fd !== undefined) fs.closeSync(fd);
   }
   return null;
-}
-
-// tasks/*.md 的 frontmatter（status / summary / updated），_index.md 除外
-function readTasks(dir) {
-  const tasksDir = path.join(dir, 'tasks');
-  let files;
-  try {
-    files = fs.readdirSync(tasksDir).filter((f) => f.endsWith('.md') && f !== '_index.md');
-  } catch {
-    return [];
-  }
-  return files.map((f) => {
-    const task = { name: f.slice(0, -3), status: 'Active', summary: '', updated: '' };
-    const m = fs.readFileSync(path.join(tasksDir, f), 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    for (const line of m ? m[1].split(/\r?\n/) : []) {
-      const kv = line.match(/^(status|summary|updated):\s*(.*?)\s*(#.*)?$/);
-      if (kv) task[kv[1]] = kv[2];
-    }
-    return task;
-  });
 }
 
 module.exports = { ProjectStore };
