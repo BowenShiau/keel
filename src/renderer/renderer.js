@@ -121,6 +121,7 @@ function selectTab(tab) {
   $('project-path').title = project.path;
   renderSidebar();
   renderTabs();
+  renderSessionActions();
   if (onTasks) renderProjectView();
   else {
     refitActive();
@@ -173,7 +174,7 @@ function renderTabs() {
     const t = el('div', {
       className: ['tab', s.id === tab && 'active', s.ended && 'ended'].filter(Boolean).join(' '),
       title: `開始於 ${time}${s.task ? ` · Task：${s.task}` : ''}${s.ended ? '（已結束）' : ''}\nsession ${s.sessionId}`,
-    }, el('span', { textContent: s.label }),
+    }, el('span', { textContent: s.ending ? `${s.label}（結束中）` : s.label }),
     button('✕', () => closeSession(s.id), { className: 'tab-close', title: '結束並關閉這個 session' }));
     t.addEventListener('click', () => selectTab(s.id));
     nav.append(t);
@@ -458,7 +459,7 @@ function disposeSession(s) {
 function closeSession(id) {
   const s = sessions.get(id);
   if (!s) return;
-  if (!s.ended && !confirm(`結束「${s.label}」這個 session？`)) return;
+  if (!s.ended && !s.ending && !confirm(`結束「${s.label}」這個 session？`)) return;
   disposeSession(s);
   if (activeTab.get(s.project.path) !== id) return renderTabs();
   // 留在同一個專案：切到另一個 session 分頁，沒有就回 Tasks
@@ -475,6 +476,7 @@ keel.onExit((id, code) => {
   if (s.project.path === activeProject) {
     renderSidebar();
     renderTabs();
+    renderSessionActions();
   }
 });
 
@@ -488,7 +490,35 @@ keel.onTasksChanged((dir) => {
 $('new-session').addEventListener('click', () => {
   if (activeProject) newSession(openProjects.get(activeProject));
 });
-$('open-vscode').addEventListener('click', () => activeProject && keel.openVSCode(activeProject));
+// Toolbar 的 Commit & Push／End Session：只在 session 分頁出現
+// End Session 先請 Claude 收尾，按鈕變成 Close Session；等 Claude 回報完成，使用者再按一次關閉
+function renderSessionActions() {
+  const s = currentSession();
+  const live = s && !s.ended;
+  $('commit-push').classList.toggle('hidden', !live || s.ending);
+  $('end-session').classList.toggle('hidden', !s);
+  $('end-session').textContent = !s || s.ended || s.ending ? 'Close Session' : 'End Session';
+  $('end-session').classList.toggle('primary', !!s && (s.ending || s.ended));
+}
+
+$('commit-push').addEventListener('click', async () => {
+  const s = currentSession();
+  if (!s || s.ended) return;
+  sendToSession(s, await keel.taskPrompt('commit', s.task, s.sessionId));
+  flash('已請 Claude 更新進度檔並 commit + push');
+});
+
+$('end-session').addEventListener('click', async () => {
+  const s = currentSession();
+  if (!s) return;
+  if (s.ended || s.ending) return closeSession(s.id);
+  s.ending = true;
+  sendToSession(s, await keel.taskPrompt('end', s.task, s.sessionId));
+  flash('已請 Claude 收尾；完成後按 Close Session 關閉');
+  renderTabs();
+  renderSessionActions();
+});
+
 $('project-path').addEventListener('click', () => activeProject && keel.revealFolder(activeProject));
 
 // ---------------- Composer ----------------
@@ -496,17 +526,21 @@ $('project-path').addEventListener('click', () => activeProject && keel.revealFo
 // Composer → 目前的 session
 // claude 有開 bracketed paste 時，整段包起來當成貼上（換行不會被當成送出）；
 // 否則直接送出，換行字元 \n 等同 Ctrl+J（Claude Code 的換行鍵）。最後補一個 Enter 送出。
-function send() {
-  const s = currentSession();
-  const text = input.value.replace(/\r\n/g, '\n').trimEnd();
-  if (!text) return;
-  if (!s || s.ended) return flash('請先開啟或切換到一個執行中的 session');
+function sendToSession(s, text) {
   if (s.term.modes.bracketedPasteMode) {
     keel.input(s.id, '\x1b[200~' + text.replace(/\n/g, '\r') + '\x1b[201~');
   } else {
     keel.input(s.id, text);
   }
   setTimeout(() => keel.input(s.id, '\r'), 80);
+}
+
+function send() {
+  const s = currentSession();
+  const text = input.value.replace(/\r\n/g, '\n').trimEnd();
+  if (!text) return;
+  if (!s || s.ended) return flash('請先開啟或切換到一個執行中的 session');
+  sendToSession(s, text);
   input.value = '';
   flash('已送出');
   input.focus();

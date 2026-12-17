@@ -196,7 +196,35 @@ const UNASSIGNED_PROMPT = [
   '若使用者問到先前的工作，先讀 tasks/_index.md 與相關的 tasks/<Task>.md 再回答。',
 ].join('\n');
 
+// Commit & Push／End Session：Keel 把這段指令送進 session，由 Claude 更新進度檔並 commit + push
+const GIT_STEPS = [
+  '把目前所有尚未 commit 的變更 commit（commit 訊息依這次的變更內容撰寫），再 push 到目前分支的遠端。',
+  '這個資料夾不是 git repo、沒有遠端、或 push 失敗時，停下來說明原因；不要 force push、不要改寫歷史、不要自行建立遠端或分支。',
+];
+
+function commitPrompt(task, sessionId) {
+  const steps = [
+    task ? `依進度檔規則更新 tasks/${task}.md：現況與結論、本 session（${sessionId}）的紀錄與標題、frontmatter；沒有新結論就跳過。`
+      : '這是未歸類的 session，跳過進度檔。',
+    ...GIT_STEPS,
+    '完成後用一兩行回報：commit hash 與 push 結果。',
+  ];
+  return ['【Keel：Commit & Push】', ...steps.map((s, i) => `${i + 1}. ${s}`)].join('\n');
+}
+
+function endPrompt(task, sessionId) {
+  const head = task
+    ? ['【Keel：End Session】這個 session 即將結束。',
+      `整理 tasks/${task}.md：本 session 的結論寫進「現況與結論」，補齊本 session（${sessionId}）的紀錄與一句話標題，更新 frontmatter（包含 status 是否該改）。`]
+    : [`【Keel：End Session】這個 session（${sessionId}）尚未歸類到 Task，即將結束。`,
+      '讀 tasks/_index.md，建議這段對話該歸到哪個既有 Task，或開新 Task（給名稱與一句話目標），先等我確認；這段對話沒有值得記錄的內容就說明並跳過。',
+      `我確認後再寫入：既有 Task → 在該進度檔「## 紀錄」最後新增「### <YYYY-MM-DD HH:MM> · session ${sessionId} · <一句話標題>」與紀錄，並更新現況與結論、frontmatter；新 Task → 照 tasks/ 裡其他進度檔的格式建立 tasks/<名稱>.md（frontmatter status / summary / updated、## 目標、## 現況與結論、## 紀錄），目標用我確認過的文字。`];
+  const steps = [...head.slice(1), ...GIT_STEPS, '完成後回報 commit hash、push 結果，以及下次接手時的下一步。'];
+  return [head[0], ...steps.map((s, i) => `${i + 1}. ${s}`)].join('\n');
+}
+
 module.exports = {
+  commitPrompt, endPrompt,
   readTasks, createTask, setGoal, setStatus, deleteTask, appendSession, writeIndex, watchTasks, unwatchTasks,
   taskPrompt, UNASSIGNED_PROMPT, STATUSES,
 };

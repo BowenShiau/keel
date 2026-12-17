@@ -81,12 +81,15 @@ ipcMain.handle('tasks:create', (_e, dir, name, goal) => attempt(() => {
 ipcMain.handle('tasks:setGoal', (_e, dir, name, goal) => attempt(() => tasks.setGoal(dir, name, goal)));
 ipcMain.handle('tasks:setStatus', (_e, dir, name, status) => attempt(() => tasks.setStatus(dir, name, status)));
 ipcMain.handle('tasks:delete', (_e, dir, name) => attempt(() => tasks.deleteTask(dir, name)));
+ipcMain.handle('tasks:prompt', (_e, kind, task, sessionId) =>
+  (kind === 'end' ? tasks.endPrompt : tasks.commitPrompt)(task, sessionId));
 ipcMain.handle('tasks:open', (_e, dir, name) => openInVSCode(path.join(dir, 'tasks', `${name}.md`)));
 
 // ---- Session：在專案資料夾直接執行 claude ----
 // mode：{ task } 在 Task 底下開新 session；{ resume, task? } 接續舊 session；{} 未歸類 session
 function claudeArgs(cwd, mode) {
-  // 接續 Task 的 session 時再帶一次進度檔規則（系統提示不確定會跟著 transcript 保留）
+  // 接續 Task 的 session 時再帶一次進度檔規則：文件說 resume 會沿用原本記錄的系統提示，
+  // 這裡再帶一次是為了讓規則改版前開的 session 也拿到新規則（新的是否取代舊的，待實測）
   if (mode.resume) {
     const args = ['--resume', mode.resume];
     if (mode.task) args.push('--append-system-prompt', tasks.taskPrompt(mode.task, mode.resume));
@@ -149,7 +152,6 @@ ipcMain.handle('image:save', (_e, { bytes, ext }) => {
 function openInVSCode(target) {
   spawn('code', [`"${target}"`], { shell: true, detached: true, stdio: 'ignore' }).unref();
 }
-ipcMain.handle('vscode:open', (_e, dir) => openInVSCode(dir));
 
 ipcMain.handle('folder:reveal', (_e, dir) => shell.openPath(dir));
 

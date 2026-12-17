@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('keel', {
   setTaskStatus: (dir, name, status) => ipcRenderer.invoke('tasks:setStatus', dir, name, status),
   deleteTask: (dir, name) => ipcRenderer.invoke('tasks:delete', dir, name),
   openTaskFile: (dir, name) => ipcRenderer.invoke('tasks:open', dir, name),
+  taskPrompt: (kind, task, sessionId) => ipcRenderer.invoke('tasks:prompt', kind, task, sessionId),
   onTasksChanged: (fn) => ipcRenderer.on('tasks:changed', (_e, dir) => fn(dir)),
 
   startSession: (cwd, cols, rows, mode) => ipcRenderer.invoke('session:start', { cwd, cols, rows, mode }),
@@ -24,6 +25,5 @@ contextBridge.exposeInMainWorld('keel', {
   saveImage: (bytes, ext) => ipcRenderer.invoke('image:save', { bytes, ext }),
   // 拖曳進來的檔案取本機路徑（Electron 32 起 File.path 已移除）
   pathForFile: (file) => webUtils.getPathForFile(file),
-  openVSCode: (dir) => ipcRenderer.invoke('vscode:open', dir),
   revealFolder: (dir) => ipcRenderer.invoke('folder:reveal', dir),
 });

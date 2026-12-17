@@ -68,6 +68,9 @@
   - Task 下開 session：Keel 產生 UUID → `claude --session-id <uuid> --name "<Task>" --append-system-prompt "<先讀 tasks/<Task>.md…>"`，並把 session ID 記入進度檔供 `Resume`。
   - `End Session` 由 Keel 在 session 關閉前送指令給 Claude（更新進度檔 → commit → push），不依賴 `SessionEnd` hook（1.5 秒 timeout）。
 - 2026-12-17：**跨專案交接（第二版）**：使用情境是對方 session 通常開著，例如在 PD session 請 Claude 告訴 AIO session 照同樣格式寫文件。做法沿用 Claude Code 內建的 session 間傳訊息（Keel 裡的 session 就是一般的 `claude`，現在就能用）；Keel 第二版只需讓使用者看得出每個分頁的收訊名稱（如 `main-3f`）。收訊名稱怎麼產生、`--name` 是否影響它，待實測。交接箱（對方未開時）與 `Send to…` 暫不做。
+- 2026-12-17：**移除 `Open in VS Code`，取消 MVP 第 6 項（自動產生 `.code-workspace`）**：使用者實際使用後覺得只開資料夾沒什麼用。VS Code 只留給 `Open File` 開進度檔。第二版「請 Claude 產生語言設定」也一併擱置，需要時再討論。
+- 2026-12-17：**`End Session`／`Commit & Push`（MVP 第 3、5 項）**：由 Keel 把固定格式的指令（`【Keel：Commit & Push】`／`【Keel：End Session】`，內容在 `src/tasks.js`）以貼上方式送進目前 session，Claude 負責更新進度檔、撰寫 commit 訊息、commit + push；Keel 自己不跑 git。`End Session` 後分頁標成「結束中」，按鈕變 `Close Session`，使用者看完回報再關。未歸類 session 結束時由 Claude 建議歸到哪個 Task，使用者確認後才寫入。不用 `SessionEnd` hook，因為它預設 timeout 只有 1.5 秒。
+- 2026-12-17：**待辦：打包成安裝檔**（MVP 完成後）：目前換電腦要裝 Node.js、`git clone`、`npm install` 後從原始碼執行（見 `docs/setup.md`）。之後用 electron-builder 之類的工具打包成 `.exe`，讓使用者不必裝 Node.js。
 - 2026-12-17：**Task 加上目標、狀態切換、Delete、session 標題**：實測發現建立 Task 後沒地方寫目的，第一個 session 只能回「尚未定義」；清單也只看得到一句 summary，看不到各 session 做了什麼。改為：`New Task` 表單填名稱＋目標（寫入進度檔「## 目標」，由使用者決定、Claude 不自行改）；展開 Task 顯示目標、現況與結論、各 session 的一句話標題與紀錄（標題由 Claude 依系統提示更新）；點狀態標籤切換 Active／Paused／Done，Done 收在最下面；`⋯` → `Edit Goal`／`Delete`（有執行中 session 時擋下，確認視窗說明只有 commit 過才救得回）。
 - 2026-12-17：**`tasks/_index.md` 改為監看檔案自動更新**：原本只在 Keel 建 Task／開 session 時重新產生，Claude 改了進度檔的 frontmatter 後總覽會落後。改成 Keel 讀過專案的 Task 清單後就用 `fs.watch` 監看 `tasks/`，任一 Task 檔變動（300 ms 內合併）即重新產生 `_index.md`，並通知畫面重繪 Project View。忽略 `_index.md` 自身的事件以免迴圈。
 

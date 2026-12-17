@@ -11,7 +11,7 @@
 | Git | 版本控制 | [git-scm.com](https://git-scm.com/) | 2.54.0 |
 | Node.js（LTS） | 執行與開發 Keel（Electron） | `winget install --id OpenJS.NodeJS.LTS -e` | Node 26.15.0 / npm 11.21.3 |
 | Claude Code | Keel 在 session 裡啟動的 `claude` | `winget install --id Anthropic.ClaudeCode -e`，再執行 `claude` 登入 | 2.1.302 |
-| VS Code | `Open in VS Code` 功能，需能在命令列執行 `code` | [code.visualstudio.com](https://code.visualstudio.com/) | 1.151.0 |
+| VS Code | `Open File`（開啟 Task 進度檔），需能在命令列執行 `code` | [code.visualstudio.com](https://code.visualstudio.com/) | 1.151.0 |
 
 ## 選用
 
@@ -31,7 +31,7 @@ npm start
 | 套件 | 用途 | 版本 |
 |---|---|---|
 | `electron` | 桌面應用框架（devDependency） | 45.8.1 |
-| `node-pty` | 在背景開 terminal（PowerShell → `claude`） | 1.1.0 |
+| `node-pty` | 在背景開 terminal 執行 `claude` | 1.1.0 |
 | `@xterm/xterm` | 畫面上的 terminal 元件 | 6.0.0 |
 | `@xterm/addon-fit` | 讓 terminal 隨視窗大小調整 | 0.11.0 |
 

@@ -39,20 +39,19 @@ Project Panel（專案面板）
 | 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、執行中 session 數）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
 | 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
-| 結束 session | End Session | `End Session` | 依序：請 Claude 更新進度檔（未歸類則先歸類）→ 把尚未 commit／push 的變更 commit 並 push → 關閉 session | — |
-| 用 VS Code 開啟 | Open in VS Code | `Open in VS Code` | 用外部 VS Code 開啟專案的 workspace 檔（含主資料夾與關聯資料夾）；Keel 不內建程式碼編輯器 | 編輯器（指 Keel 內建時） |
-| Workspace 檔 | Workspace file | — | `<專案>.code-workspace`，由 Keel 依主資料夾＋關聯資料夾自動產生，給 VS Code 開啟用 | — |
-| 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：commit 目前所有變更並 push，不關閉 session | save、checkpoint |
+| 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類則先建議歸到哪個 Task，等使用者確認）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
+| 開啟進度檔 | Open File | `Open File` | 在 Project View 展開 Task 後，用 VS Code 開啟該 Task 的進度檔 | — |
+| 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：Keel 送指令給 Claude，先更新進度檔（未歸類 session 略過），再 commit 所有變更並 push，不關閉 session。commit 訊息由 Claude 依內容撰寫；不是 git repo、沒有遠端或 push 失敗時停下來說明，不 force push | save、checkpoint |
 | 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生（監看 `tasks/`，任一 Task 檔變動即更新），不手動編輯 | — |
 | 終端機區 | Terminal | — | Session 畫面上方的區塊：顯示並操作 session 裡的 `claude`（xterm.js 畫面 ＋ node-pty 在背景開 PowerShell 執行 `claude`）。選單式問題（如信任資料夾）要先點這裡再用鍵盤操作 | 主控台、console |
 | 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
 | 分隔線 | Splitter | — | Terminal 與 Composer 之間可拖曳的線，調整兩者高度 | — |
-| 工具列 | Toolbar | — | Session 畫面最上方一列：目前專案名稱與路徑、`New Session`、`Open in VS Code` | — |
+| 工具列 | Toolbar | — | Session 畫面最上方一列：目前專案名稱與路徑、`Commit & Push`、`End Session`（這兩個只在 session 分頁出現）、`New Session` | — |
 | 側邊欄 | Sidebar | `← Projects` | Session 畫面左側：最上方按鈕回到 Project Panel；下方列出**有 session 的專案**（Open Projects），點選切到該專案最後使用的分頁。回到 Project Panel 不會結束 session | — |
 | Session 分頁 | Session tab | `Session N`、`+` | Terminal 上方的分頁列，列出**目前專案**的所有 session（像 terminal 分頁）；`+` 開新 session，✕ 結束並關閉 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 
-> 已移除：`Change Folder`（雛型暫代功能，2026-12-17 由 Project Panel 取代）。
+> 已移除：`Change Folder`（雛型暫代功能，2026-12-17 由 Project Panel 取代）；`Open in VS Code` 與 Workspace 檔（2026-12-17，使用者實際用起來覺得沒用）。
 
 ## 主要流程
 
