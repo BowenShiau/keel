@@ -63,6 +63,7 @@ const watchTasks = (dir) => tasks.watchTasks(dir, (changed) => send('tasks:chang
 
 ipcMain.handle('tasks:list', (_e, dir) => {
   watchTasks(dir);
+  try { tasks.writeIndex(dir); } catch { /* 唯讀等情況：清單照樣顯示 */ }
   return tasks.readTasks(dir);
 });
 // 寫檔類操作統一回傳 { ok, error }，讓畫面顯示錯誤訊息

@@ -42,7 +42,7 @@ Project Panel（專案面板）
 | 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類則先建議歸到哪個 Task，等使用者確認）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
 | 開啟進度檔 | Open File | `Open File` | 在 Project View 展開 Task 後，用 VS Code 開啟該 Task 的進度檔 | — |
 | 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：Keel 送指令給 Claude，先更新進度檔（未歸類 session 略過），再 commit 所有變更並 push，不關閉 session。commit 訊息由 Claude 依內容撰寫；不是 git repo、沒有遠端或 push 失敗時停下來說明，不 force push | save、checkpoint |
-| 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生（監看 `tasks/`，任一 Task 檔變動即更新），不手動編輯 | — |
+| 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生（監看 `tasks/`，任一 Task 檔變動即更新；打開專案時也重新產生），不手動編輯。**不進 git**：Keel 自動建立 `tasks/.gitignore` 排除它 | — |
 | 終端機區 | Terminal | — | Session 畫面上方的區塊：顯示並操作 session 裡的 `claude`（xterm.js 畫面 ＋ node-pty 在背景開 PowerShell 執行 `claude`）。選單式問題（如信任資料夾）要先點這裡再用鍵盤操作 | 主控台、console |
 | 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
 | 分隔線 | Splitter | — | Terminal 與 Composer 之間可拖曳的線，調整兩者高度 | — |
