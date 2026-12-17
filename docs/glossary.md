@@ -26,7 +26,7 @@ Project Panel（專案面板）
 |---|---|---|---|---|
 | 專案 | Project | — | 一個**有 `CLAUDE.md` 的主資料夾**，加上登記的關聯資料夾。有沒有 `CLAUDE.md` 是判定條件 | — |
 | 主資料夾 | Main folder | — | 專案根目錄，放 `CLAUDE.md`；session 的工作目錄 | 專案目錄、根目錄（混用時） |
-| 關聯資料夾 | Linked folder | `Add Linked Folder` | 專案會用到的其他資料夾，記路徑與功能描述；開 session 時自動帶入（`--add-dir`） | 相依資料夾、外部資料夾 |
+| 關聯資料夾 | Linked folder | `Add Linked Folder` | 專案會用到的其他資料夾，記路徑與功能描述。路徑寫進專案的 `.claude/settings.local.json`（`permissions.additionalDirectories`，本機、不進 git），直接開 `claude` 也會帶入；描述與「是否載入其 `CLAUDE.md`」（每個各自勾選，預設不載入）存在 Keel 設定檔。Project View 顯示資料夾圖：主資料夾在中間、關聯資料夾圍繞，線上標功能描述 | 相依資料夾、外部資料夾 |
 | 任務 | Task | `New Task` | 專案下的一項工作（電路檢查、文件撰寫…）。建立時填名稱與目標（目標可留空）；之後可由 Claude 依描述建議名稱（v2）。每個 Task 有一份進度檔 | 主題、議題 |
 | 目標 | Goal | `Edit Goal` | Task 要做什麼、做到什麼程度算完成，寫在進度檔「## 目標」。**由使用者決定**：在畫面填寫或修改；Claude 只能提議，使用者確認後才寫入 | 描述、說明 |
 | 刪除 Task | Delete | `Delete`（在 `⋯` 選單） | 刪除進度檔與附件資料夾 `tasks/<名稱>/`，重新產生 Task index。有執行中的 session 時擋下；Claude 的 transcript 不刪。做完的 Task 應改成 `Done`，不要刪 | — |
@@ -192,4 +192,4 @@ updated: 2026-12-18
 - 臨時專案（Scratch project）：不做，當一般專案即可。
 
 ## 待定
-- 關聯資料夾清單存在哪個檔案、格式。
+- （已定 2026-12-18）關聯資料夾的儲存位置：見詞彙表「關聯資料夾」。待實測 `settings.local.json` 的 `additionalDirectories` 是否生效。
