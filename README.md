@@ -34,8 +34,9 @@
   2. Project View（Task 清單、`New Task`、`New Session`、`Resume`）
   3. Session 畫面（內嵌 terminal 跑 `claude` ＋ Composer）
   4. 進度檔機制（產生 `CLAUDE.md` 規則、`tasks/_index.md`；`End Session` 更新進度檔）
+  5. Git 整合：`End Session` 會把未 commit／push 的變更一併 commit + push；session 中可按 `Commit & Push` 隨時存檔（2026-12-17 追加）
   - 第二版再做：`Create Project` 初始化範本、關聯資料夾管理視窗、搜尋、Unassigned session 自動歸類。
-- 2026-12-17：**獨立為開源專案**（原本在作者的研究場 repo 內討論，尚未 commit 前即移出）。Keel 只啟動使用者本機的 `claude` CLI，由使用者用自己的帳號登入，Keel 不代為登入（推論：因此不涉及上述「第三方提供 claude.ai 登入」限制；正式發佈前再查證）。授權條款待定。
+- 2026-12-17：**獨立為開源專案**（原本在作者的研究場 repo 內討論，尚未 commit 前即移出）。Keel 只啟動使用者本機的 `claude` CLI，由使用者用自己的帳號登入，Keel 不代為登入（推論：因此不涉及上述「第三方提供 claude.ai 登入」限制；正式發佈前再查證）。授權條款：MIT。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

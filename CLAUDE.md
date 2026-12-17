@@ -12,6 +12,10 @@ Keel 是一個開源的桌面 IDE，目標、決策紀錄與待釐清問題見 `
 - 做出決定後，記錄到 `README.md` 的「試了什麼／結論」，並勾掉「待釐清的問題」中對應的項目。
 - 涉及 Claude Code、Agent SDK、Claude API 的用法，以官方最新文件為準，並附上連結；推測或未驗證的內容要明確標示。
 
+## 版本控制
+- 在 Keel 本身完成前，比照 `End Session` 的行為：**每個 session 結束前**更新 README／glossary → commit → push 到 `origin/main`；使用者說「存檔」時比照 `Commit & Push`。
+- 不得自動執行：force push、刪除分支、改寫歷史、變更 repo 可見度或刪除 repo。這些一律先問使用者。
+
 ## 開源注意事項
 - **不得寫入個人或機密資訊**：本機絕對路徑、帳號、email、公司內部資訊、API key、token。機密一律放 `.env`（已列入 `.gitignore`）。
 - 使用者相關的路徑、vault 位置等一律做成設定項，不寫死。

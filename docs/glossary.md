@@ -37,7 +37,8 @@ Project Panel（專案面板）
 | 專案面板 | Project Panel | — | 列出所有專案的畫面。來源：Keel 建立／手動加入的專案 ＋ `~/.claude/projects` 中開過的資料夾；可手動移除 | — |
 | 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
-| 結束 session | End Session | `End Session` | Keel 請 Claude 更新進度檔（未歸類則先歸類），再關閉 session | — |
+| 結束 session | End Session | `End Session` | 依序：請 Claude 更新進度檔（未歸類則先歸類）→ 把尚未 commit／push 的變更 commit 並 push → 關閉 session | — |
+| 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：commit 目前所有變更並 push，不關閉 session | save、checkpoint |
 | 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生，不手動編輯 | — |
 | 編輯框 | Composer | `Send` | 多行輸入區（可貼圖），寫好後整段推進 terminal；圖片存檔後以路徑插入 | 輸入框 |
 
