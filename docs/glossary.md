@@ -38,9 +38,15 @@ Project Panel（專案面板）
 | 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
 | 結束 session | End Session | `End Session` | 依序：請 Claude 更新進度檔（未歸類則先歸類）→ 把尚未 commit／push 的變更 commit 並 push → 關閉 session | — |
+| 用 VS Code 開啟 | Open in VS Code | `Open in VS Code` | 用外部 VS Code 開啟專案的 workspace 檔（含主資料夾與關聯資料夾）；Keel 不內建程式碼編輯器 | 編輯器（指 Keel 內建時） |
+| Workspace 檔 | Workspace file | — | `<專案>.code-workspace`，由 Keel 依主資料夾＋關聯資料夾自動產生，給 VS Code 開啟用 | — |
 | 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：commit 目前所有變更並 push，不關閉 session | save、checkpoint |
 | 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生，不手動編輯 | — |
-| 編輯框 | Composer | `Send` | 多行輸入區（可貼圖），寫好後整段推進 terminal；圖片存檔後以路徑插入 | 輸入框 |
+| 終端機區 | Terminal | — | Session 畫面上方的區塊：顯示並操作 session 裡的 `claude`（xterm.js 畫面 ＋ node-pty 在背景開 PowerShell 執行 `claude`）。選單式問題（如信任資料夾）要先點這裡再用鍵盤操作 | 主控台、console |
+| 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
+| 分隔線 | Splitter | — | Terminal 與 Composer 之間可拖曳的線，調整兩者高度 | — |
+| 工具列 | Toolbar | — | Session 畫面最上方一列：目前資料夾、`Change Folder`、`New Session`、`Open in VS Code` | — |
+| 切換資料夾（雛型暫用） | Change Folder | `Change Folder` | **雛型階段的暫代功能**：選一個資料夾，在那裡重開 session。Project Panel ／`Open Project` 完成後移除 | — |
 
 ## 主要流程
 

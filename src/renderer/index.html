@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Keel</title>
+  <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span class="brand">Keel</span>
+    <button id="folder" class="path" title="Open folder in Explorer"></button>
+    <button id="change-folder">Change Folder</button>
+    <span class="spacer"></span>
+    <button id="new-session">New Session</button>
+    <button id="open-vscode">Open in VS Code</button>
+  </header>
+
+  <main id="terminal"></main>
+
+  <div id="splitter" title="Drag to resize"></div>
+
+  <section id="composer">
+    <textarea id="input" placeholder="在這裡寫 prompt：Enter 換行、Ctrl+Enter 送出、可直接貼上圖片"></textarea>
+    <div class="composer-bar">
+      <span id="hint">Ctrl+Enter 送出</span>
+      <button id="send" class="primary">Send</button>
+    </div>
+  </section>
+
+  <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
