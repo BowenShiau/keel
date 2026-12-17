@@ -1,0 +1,337 @@
+# Keel 使用與架構指南
+
+> 對象：Keel 的使用者，以及想修改 Keel 的開發者。
+> 用詞依 [`glossary.md`](glossary.md)；決策的來龍去脈見 [`README.md`](../README.md) 的「試了什麼／結論」；安裝見 [`setup.md`](setup.md)。
+> 對應版本：0.0.1（2026-12-17，MVP）。目前只在 Windows 11 驗證過。
+
+## 目錄
+- [Keel 是什麼](#keel-是什麼)
+- [安裝與啟動](#安裝與啟動)
+- [快速上手](#快速上手)
+- [畫面導覽](#畫面導覽)
+- [常用操作](#常用操作)
+- [資料存在哪裡](#資料存在哪裡)
+- [架構](#架構)
+- [開發](#開發)
+- [已知限制](#已知限制)
+
+---
+
+## Keel 是什麼
+
+Keel 取代「開 PowerShell → 執行 `claude`」的工作方式，把 Claude Code session 和專案、任務管理放在同一個視窗：
+
+- **不換掉 Claude Code**：每個 session 就是你本機的 `claude`，跑在 Keel 內嵌的 Terminal 裡。Claude Code 的所有功能（指令、工具、登入）照常可用，Keel 不代你登入。
+- **多行編輯框（Composer）**：Enter 換行、可貼圖，寫好整段一次送進 Terminal。
+- **三層結構**：Project（有 `CLAUDE.md` 的資料夾）→ Task（一項工作，例如「電路檢查」）→ Session（一段對話）。
+- **長期記憶靠檔案**：每個 Task 一份進度檔 `tasks/<Task 名稱>.md`，Claude 照規則寫入，跟著專案一起進 git。transcript 會過期，進度檔不會。
+
+---
+
+## 安裝與啟動
+
+需要：Git、Node.js LTS、Claude Code（已登入）、VS Code（`Open File` 用）。完整步驟與版本見 [`setup.md`](setup.md)。
+
+```powershell
+git clone https://github.com/BowenShiau/keel.git
+cd keel
+npm install
+node node_modules/electron/install.js   # Electron 主程式不會自動下載
+npm start
+```
+
+更新：在 keel 資料夾 `git pull` 後重新 `npm start`。改了 `src/main.js`、`src/preload.js` 等主程序檔案，要**整個關掉 Keel 再開**才會生效。
+
+> 想要桌面捷徑：目標設成 `<keel 資料夾>\node_modules\electron\dist\electron.exe "<keel 資料夾>"`，開始位置設成 keel 資料夾。
+
+---
+
+## 快速上手
+
+1. 啟動後是 **Project Panel**，列出你用 `claude` 開過、而且有 `CLAUDE.md` 的資料夾。不在清單裡的按 `Add Project` 加入。
+2. 點一個專案卡片 → 進入 **Project View**（固定的 `Tasks` 分頁）。
+3. 第一次打開時，上方可能出現黃色提示列：按 `Preview` 看內容，再按 `Add to CLAUDE.md`，讓專案的 `CLAUDE.md` 帶有 Keel 規則（見[Keel 規則](#keel-規則)）。
+4. 按 `New Task` → 填名稱（例如「電路檢查」）與目標 → `Create`。
+5. 在 Task 那一列按 `New Session` → 開出以 Task 命名的分頁，Claude 先讀進度檔，用三行說明目標、現況與下一步。
+6. 在下方 Composer 寫 prompt，Ctrl+Enter 送出。
+7. 中途想存檔按 `Commit & Push`；做完按 `End Session`，看完 Claude 的回報再按 `Close Session`。
+8. 下次回來：在 Project View 展開 Task，看目標、現況與結論、各 session 做了什麼；要接著聊就對那個 session 按 `Resume`。
+
+---
+
+## 畫面導覽
+
+### Project Panel（啟動畫面）
+
+| 元素 | 說明 |
+|---|---|
+| 專案卡片 | 名稱、路徑、Task 狀態統計（例如 `2 Active · 1 Done`）、上次使用時間、執行中 session 數（`2 running`） |
+| `Add Project` | 手動加入一個資料夾 |
+| `Refresh` | 重新掃描專案清單 |
+| 卡片上的 ✕ | 從清單移除，**不會刪除資料夾**。自動帶入的專案會記成隱藏，之後不再出現 |
+| 標記 | `無 CLAUDE.md`、`資料夾不存在` |
+
+點卡片：已經有 session 的專案回到最後使用的分頁；沒有的進入 Project View。
+
+### Session 畫面
+
+```
+┌──────────────┬──────────────────────────────────────────────────────────┐
+│ ← Projects   │ 專案名稱  路徑      [Commit & Push] [End Session] [New Session] │ ← Toolbar
+│              ├──────────────────────────────────────────────────────────┤
+│ OPEN PROJECTS│ Tasks │ 電路檢查 ✕ │ Session 1 ✕ │ +                         │ ← Session 分頁
+│ ▌main-pcb  2 ├──────────────────────────────────────────────────────────┤
+│  aio         │                                                          │
+│              │   Terminal（claude 在這裡跑）或 Project View               │
+│   Sidebar    │                                                          │
+│              ├────────────────────── Splitter（可拖曳）──────────────────┤
+│              │   Composer：多行輸入                          [Send]      │
+└──────────────┴──────────────────────────────────────────────────────────┘
+```
+
+| 元素 | 說明 |
+|---|---|
+| **Version 選單**（視窗最上方） | 開發者、版本號、版本日期 |
+| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；下方列出開啟中的專案與 session 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
+| **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Commit & Push`、`End Session` 只在 session 分頁出現；`New Session` 開一個未歸類 session |
+| **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，滑過看開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」 |
+| **Terminal** | xterm.js 畫面。選單式問題（例如信任資料夾）要先點這裡再用鍵盤操作；選取文字後 Ctrl+C 複製，沒選取時 Ctrl+C 照常送給 `claude` |
+| **Composer** | Enter 換行、Ctrl+Enter 或 `Send` 送出；貼上圖片、拖入檔案會插入路徑 |
+| **Splitter** | 拖曳調整 Terminal 與 Composer 的高度 |
+
+### Project View（`Tasks` 分頁）
+
+```
+Tasks                                          [New Task] [New Session（未歸類）]
+┌ Keel 規則提示列（CLAUDE.md 沒有規則時才出現）                              ┐
+▾ 電路檢查   [Active]  一句話 summary        2026-12-17  2 sessions [New Session] ⋯
+    目標                                                         [Open File]
+    檢查 main PCB 電源樹與濾波電路
+    現況與結論（太長時框內捲動）
+    Sessions（2）
+    ▾ 12-17 10:05  濾波器截止頻率確認                               [Resume]
+        - R = 10 kΩ、C = 10 nF → fc ≈ 1.6 kHz
+    ▸ 12-10 14:20  電源樹檢查                                       [Go to]
+▸ Done（1）
+```
+
+- Task 依最後更新日期排序，`Done` 的收在最下面可收合的區塊。
+- 點 Task 列展開；點 session 列看它的紀錄。
+- `Resume`：session 已關閉時接續；`Go to`：還開著時切過去。
+
+---
+
+## 常用操作
+
+### Task
+
+| 想做的事 | 操作 |
+|---|---|
+| 建立 | `New Task` → 名稱＋目標（目標可留空）→ `Create`（Ctrl+Enter）。名稱不能空白、不能含 `\ / : * ? " < > \|`，也不能是保留名稱 `_index` |
+| 改目標 | `⋯` → `Edit Goal`。目標由你決定，Claude 只能提議、等你確認才寫入 |
+| 改狀態 | 點狀態標籤 → `Active` / `Paused` / `Done`。Claude 也會在得出結論時更新 |
+| 看完整進度檔 | 展開 → `Open File`（用 VS Code 開） |
+| 刪除 | `⋯` → `Delete`。有執行中的 session 時會擋下；只有 commit 過的才救得回來。**做完的 Task 改成 `Done`，不要刪** |
+
+### Session
+
+| 想做的事 | 操作 |
+|---|---|
+| 在 Task 底下開新 session | Task 列的 `New Session`。Claude 會先讀進度檔並說明現況 |
+| 不屬於任何 Task 的對話 | `New Session（未歸類）`、分頁列的 `+` 或 Toolbar 的 `New Session`。`End Session` 時 Claude 會建議歸到哪個 Task |
+| 接續舊 session | 展開 Task → 該 session 的 `Resume`（`claude --resume <UUID>`）。transcript 只在原本那台電腦上，換電腦接不回來 |
+| 存檔（不關閉） | `Commit & Push` |
+| 結束 | `End Session` → 看完回報 → `Close Session` |
+
+### `Commit & Push` 與 `End Session` 做了什麼
+
+Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由 Claude 執行（指令內容在 `src/tasks.js` 的 `commitPrompt`／`endPrompt`）：
+
+1. 更新進度檔：現況與結論、本 session 的紀錄與一句話標題、frontmatter。未歸類的 session：`Commit & Push` 跳過這步；`End Session` 先建議歸到哪個 Task，等你確認才寫。
+2. commit **所有**未 commit 的變更（訊息由 Claude 依內容撰寫），再 push 到目前分支的遠端。
+3. 不是 git repo、沒有遠端、push 失敗時停下來說明。**不會** force push、改寫歷史、自行建遠端或分支。
+4. 回報 commit hash 與 push 結果（`End Session` 另附下次的下一步）。
+
+> 因為是「所有變更」，按之前先確認工作區沒有不想 commit 的檔案。
+
+### Composer 小技巧
+
+- Claude 有開 bracketed paste 時，整段以「貼上」送出，換行不會被當成送出；最後 Keel 自動補一個 Enter。
+- 貼上圖片：存成 `%TEMP%\keel-images\img-<時間>.png`，把路徑插入游標處。
+- 拖入檔案：插入原始路徑（含空白時加引號）；從瀏覽器拖來、沒有本機路徑的圖片會先存成暫存檔。
+
+### Keel 規則
+
+專案的 `CLAUDE.md` 沒有 Keel 規則時，Project View 上方出現提示列：
+
+| 按鈕 | 作用 |
+|---|---|
+| `Preview` | 先看要加入的內容 |
+| `Add to CLAUDE.md` | 加在檔尾；沒有 `CLAUDE.md` 就建立一個 |
+| `Update CLAUDE.md` | 規則改版時出現，只改寫標記之間 |
+| `Don't Ask Again` | 這個專案不再提示（目前沒有介面可以取消，要改 `projects.json` 的 `noRules`） |
+
+規則用 `<!-- keel:start … -->`／`<!-- keel:end -->` 包住，Keel 只動這兩個標記之間。目的是讓**不透過 Keel、直接開 `claude`** 時，Claude 也知道要讀 `tasks/_index.md`、照格式寫進度檔。想停用就把整段刪掉。
+
+### 把資訊交給其他 session
+
+| 情況 | 做法 |
+|---|---|
+| 同一個 Task 的另一個 session | 兩邊讀同一份進度檔；A 寫進結論後，請 B「重讀進度檔」 |
+| 對方 session 開著（可跨專案） | 用 Claude Code 內建的 session 傳訊息：請 Claude「列出目前開著的 session，告訴 ○○ 那個…」（在 Keel 裡尚未實測） |
+| 對方沒開 | 請 Claude 把交代事項寫進對方專案的進度檔「現況與結論」，對方下次開 session 會先讀到 |
+
+### 多個 GitHub 帳號
+
+`Commit & Push` 用的是這台電腦目前的 git 認證（例如 `gh auth setup-git` 設定的帳號）。專案屬於另一個帳號時 push 會被拒絕，Claude 會停下來說明；先 `gh auth switch -u <帳號>` 再按一次。
+
+---
+
+## 資料存在哪裡
+
+| 資料 | 位置 | 進 git？ | 換電腦會跟著走？ |
+|---|---|---|---|
+| Task 進度檔 | `<專案>/tasks/<Task 名稱>.md` | 是 | 是（隨專案同步） |
+| Task 附件（選用） | `<專案>/tasks/<Task 名稱>/` | 是 | 是 |
+| Task 總覽 | `<專案>/tasks/_index.md` | **否**（`tasks/.gitignore` 排除），Keel 自動產生 | Keel 打開專案時重新產生 |
+| Keel 規則 | `<專案>/CLAUDE.md` 的標記區塊 | 是 | 是 |
+| 專案清單（手動加入、隱藏、`noRules`） | `<userData>/projects.json`（Windows 為 `%APPDATA%\keel\projects.json`） | — | 否 |
+| Session 對話（transcript） | `~/.claude/projects/<專案>/<UUID>.jsonl`（Claude Code 管理） | — | 否 |
+| Composer 貼上的圖片 | `%TEMP%\keel-images\` | — | 否 |
+
+### 進度檔格式
+
+```markdown
+---
+status: Active          # Active | Paused | Done
+summary: 一句話現況
+updated: 2026-12-17
+---
+# <Task 名稱>
+
+## 目標
+<使用者決定>
+
+## 現況與結論
+<整段改寫，只放最新狀態>
+
+## 紀錄
+### 2026-12-17 10:05 · session <UUID> · 濾波器截止頻率確認
+- 做了什麼、結論、參考資料
+```
+
+- 「紀錄」只往下新增；每個 session 一段，標題由 Keel 開 session 時寫入日期與 UUID，Claude 再補上一句話標題。
+- Session 與 Task 的對應就記在這些標題裡，Keel 沒有另外的資料庫。
+
+---
+
+## 架構
+
+### 技術組成
+
+| 套件 | 角色 |
+|---|---|
+| Electron 45 | 桌面應用框架（主程序＋畫面） |
+| node-pty 1.1 | 在背景開 pseudo terminal 執行 `claude.exe`（Windows 用內附的預先編譯版，不需編譯工具） |
+| @xterm/xterm 6 ＋ addon-fit | 畫面上的 terminal 元件與自動調整大小 |
+
+畫面是純 HTML／CSS／JavaScript，沒有前端框架、沒有打包步驟。
+
+### 程序與檔案
+
+```
+┌─────────────── 主程序（Node.js） ───────────────┐      ┌──────── 畫面（renderer） ────────┐
+│ src/main.js      視窗、選單、IPC、pty 管理       │      │ src/renderer/index.html          │
+│ src/projects.js  專案清單（ProjectStore）        │ IPC  │ src/renderer/renderer.js         │
+│ src/tasks.js     進度檔讀寫、_index、監看、提示詞 │◄────►│ src/renderer/style.css           │
+│ src/rules.js     CLAUDE.md 的 Keel 規則         │      │ 只能呼叫 window.keel.*           │
+└──────────────────────────────────────────────────┘      └──────────────────────────────────┘
+                        ▲ src/preload.js：contextBridge 只開放 window.keel 這組 API
+```
+
+- **安全設定**：`contextIsolation: true`、`nodeIntegration: false`；畫面碰不到 Node.js，只能透過 `preload.js` 開放的 `window.keel`。CSP 只允許本機資源。
+- **一個 session ＝ 一個 pty**：主程序用遞增的數字 id 管理 pty；畫面用同一個 id 對應 xterm 實例與分頁。
+
+| 檔案 | 主要內容 |
+|---|---|
+| `src/main.js` | `findClaude()` 從 PATH 找 `claude.exe`；`claudeArgs()` 組啟動參數；所有 IPC handler；`Version` 選單 |
+| `src/projects.js` | `ProjectStore`：合併 `~/.claude/projects` 掃描結果（讀每個資料夾最新 jsonl 前 256 KB 的 `cwd`，只留有 `CLAUDE.md` 的）與手動加入的專案 |
+| `src/tasks.js` | `parseTask`（frontmatter、目標、現況與結論、session 標題與紀錄）、`createTask`／`setGoal`／`setStatus`／`deleteTask`／`appendSession`、`writeIndex`、`watchTasks`、`taskPrompt`／`commitPrompt`／`endPrompt` |
+| `src/rules.js` | `rulesStatus`（`missing-file`／`missing`／`outdated`／`ok`）、`applyRules`（保留 CRLF、只改標記之間） |
+| `src/renderer/renderer.js` | Project Panel、Sidebar、分頁、Project View、session 建立與關閉、Composer、Splitter |
+
+### IPC 一覽
+
+| 頻道 | 方向 | 用途 |
+|---|---|---|
+| `projects:list` / `add` / `remove` | 畫面 → 主程序 | 專案清單 |
+| `tasks:list` | 畫面 → 主程序 | 讀 Task 清單；同時開始監看 `tasks/`、重新產生 `_index.md` |
+| `tasks:create` / `setGoal` / `setStatus` / `delete` | 畫面 → 主程序 | 寫進度檔，回傳 `{ ok, error }` |
+| `tasks:open` | 畫面 → 主程序 | 用 VS Code 開進度檔 |
+| `tasks:prompt` | 畫面 → 主程序 | 取得 `Commit & Push`／`End Session` 指令文字 |
+| `rules:status` / `apply` / `skip` | 畫面 → 主程序 | Keel 規則 |
+| `session:start` / `session:kill` | 畫面 → 主程序 | 建立／結束 pty |
+| `pty:input` / `pty:resize` | 畫面 → 主程序（單向） | 鍵盤輸入、視窗大小 |
+| `pty:data` / `pty:exit` | 主程序 → 畫面 | terminal 輸出、`claude` 結束 |
+| `tasks:changed` | 主程序 → 畫面 | 進度檔有變動，重繪 Project View |
+| `image:save` / `folder:reveal` | 畫面 → 主程序 | 存貼上的圖片、在檔案總管開啟 |
+
+### Session 怎麼啟動
+
+`session:start` 依 `mode` 組出 `claude` 的參數（見 `claudeArgs()`），參數依據 [CLI reference](https://code.claude.com/docs/en/cli-reference.md)：
+
+| 情況 | 參數 |
+|---|---|
+| Task 底下的新 session | Keel 先產生 UUID 並寫入進度檔的 session 標題，再執行 `claude --session-id <UUID> --name <Task> --append-system-prompt <進度檔規則> "<請先讀進度檔並說明現況>"` |
+| 未歸類 session | `claude --session-id <UUID> --append-system-prompt <未歸類規則>` |
+| `Resume` | `claude --resume <UUID>`；屬於 Task 時再加一次 `--append-system-prompt <進度檔規則>`，讓規則改版前開的 session 也拿到新規則 |
+
+直接執行 `claude.exe`（不經 PowerShell），所以 `claude` 結束時分頁就標成已結束。
+
+### 進度檔的資料流
+
+```
+New Session ──► appendSession() 寫入 session 標題 ──► claude 依系統提示讀寫進度檔
+                                                          │
+                          fs.watch(tasks/)，300 ms 內合併 ◄┘
+                                   │
+                    writeIndex() 重新產生 _index.md ──► tasks:changed ──► Project View 重繪
+```
+
+- 監看會忽略 `_index.md` 本身，避免自己寫檔又觸發自己。
+- 使用者正在 New Task／Edit Goal 表單打字時，畫面不重繪，以免清掉輸入。
+
+### 為什麼這樣設計（摘要）
+
+| 決定 | 理由 |
+|---|---|
+| 內嵌 terminal 跑 `claude`，不用 Agent SDK | 保留 Claude Code 全部功能；用使用者自己的登入，Keel 不代為登入 |
+| 長期紀錄放進度檔，不靠 transcript | transcript 會過期、會被壓縮，也不跟著專案走 |
+| git 交給 Claude，Keel 不自己跑 | commit 訊息要看懂內容；出錯時 Claude 能說明 |
+| 不用 `SessionEnd` hook 收尾 | 預設 timeout 只有 1.5 秒，不夠 Claude 整理進度檔 |
+| `_index.md` 不進 git | 它是衍生檔；Keel 約 300 ms 後才重新產生，進 git 會包到舊版 |
+| 改 `CLAUDE.md` 前先讓使用者看、按了才寫 | 那是使用者的檔案 |
+
+完整紀錄見 README 的「試了什麼／結論」。
+
+---
+
+## 開發
+
+- 執行：`npm start`。改了任何程式碼都要關掉 Keel 再重開（目前沒有重新整理的快捷鍵）。
+- 語法檢查：`node --check src/<檔案>.js`。
+- **測試**：目前 repo 裡**沒有**自動化測試。MVP 期間用暫存資料夾跑的單元測試（`tasks.js`、`rules.js`），以及用暫存 userData＋示範專案自動操作介面並截圖的 demo 腳本，都放在開發用的暫存區，沒有進版控。之後可以整理成 `test/` 並加上 `npm test`。
+- 版本號：發新版時改 `package.json` 的 `version` 與 `versionDate`，`Version` 選單會跟著變。
+- 規則與慣例：見 [`../CLAUDE.md`](../CLAUDE.md)（用詞照詞彙表、決策記進 README、安裝記進 `setup.md`、不寫入個人或機密資訊）。
+- 修改提示詞（`taskPrompt`、`commitPrompt`、`endPrompt`、Keel 規則）後，已經開著的 session 不會自動拿到新版：新 session 與 `Resume` 才會；Keel 規則要按 `Update CLAUDE.md`。
+
+---
+
+## 已知限制
+
+- 只在 Windows 11 驗證過；尚未打包成安裝檔（需要 Node.js，從原始碼執行）。
+- `Don't Ask Again` 沒有介面可以取消。
+- Session 間傳訊息在 Keel 裡還沒實測；分頁不顯示各 session 的收訊名稱（第二版）。
+- 換電腦後無法 `Resume` 另一台電腦的 session（transcript 只在本機）。
+- `Resume` 時再帶一次 `--append-system-prompt`，新規則是否取代 session 原本記錄的規則，尚未實測。
+- 第二版規劃：`Create Project` 範本、關聯資料夾、搜尋、Claude 建議 Task 名稱、顯示收訊名稱、打包成 `.exe`。
