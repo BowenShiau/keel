@@ -1,5 +1,5 @@
 ---
-status: Active
+status: Done
 summary: 剛建立，尚未定義目標與內容
 updated: 2026-12-17
 ---
