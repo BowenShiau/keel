@@ -1,6 +1,6 @@
 # 開發環境安裝紀錄
 
-記錄開發與執行 Keel 需要安裝的所有程式。新增任何安裝都要補在這裡。
+記錄開發與執行 Keel 需要安裝的所有程式。新增任何安裝都要補在這裡。只想試用 Keel 的話，看 [`install.md`](install.md)（安裝腳本）。
 
 > 目前只在 Windows 11 上驗證過。版本為作者安裝時的版本（2026-12-17），不是最低需求。
 
@@ -38,4 +38,5 @@ npm start
 ### 注意事項
 - **Electron 主程式不會在 `npm install` 時自動下載**（Electron 45.8.1 / npm 11 實測）：要手動執行 `node node_modules/electron/install.js`，下載到 `node_modules/electron/dist/`。
 - **node-pty 不需要 Visual Studio 編譯工具**：套件內附 Windows x64 預先編譯版（`prebuilds/win32-x64/`）。npm 11 會警告 node-pty 的 install script 未被允許（`allowScripts`），不影響使用，因為 node-pty 會自動改用預先編譯版。
+- **升級 Claude Code（`winget upgrade Anthropic.ClaudeCode`）要先關掉所有 `claude`**：包括 Keel 裡的 session 和你正在用的 Claude Code。有任何 `claude.exe` 在執行時，winget 換不掉檔案，會出現 `remove: Access is denied` 與 `0x8a150003`，舊版保持不變（2026-12-19，2.1.302 → 2.1.351 實測）。做法：關掉 Keel 與所有 Claude Code 視窗，從一般的 PowerShell 執行；`Get-Process claude` 沒有結果再升級。
 - 剛裝完 Node.js、VS Code 等程式後，已開啟的 terminal 不會更新 PATH，要重開 terminal 才找得到新指令。

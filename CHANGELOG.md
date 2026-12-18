@@ -6,6 +6,10 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+可以給別人試用的版本：新增安裝腳本（不需要 Git 或 GitHub 帳號），安裝方式見 [`docs/install.md`](docs/install.md)。
+
 ### 新增
 - **關聯資料夾**：Project View 最上方新增可收合的「Linked Folders」區塊。`Add Linked Folder` 選資料夾並寫描述，之後可 `Edit`（描述、路徑）或 `Remove`（不刪資料夾）。加入後，這個專案的 Claude 可以直接讀寫那些資料夾，不透過 Keel、直接開 `claude` 也有效。
   - 每個資料夾可各自勾選是否載入它的 `CLAUDE.md`（只對 Keel 開的 session 有效）。
@@ -13,6 +17,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
   - 路徑存在專案的 `.claude/settings.local.json`；它沒被 git 排除時，Keel 會先問要不要加進 `.gitignore`。
   - 變更後，已開著的 session 會提示要重開才生效。
 - **Session 狀態**：每個 session 顯示 `Working`（Claude 正在處理）或 `Needs you`（回答完畢、等核准或等你回覆）。Project Panel 卡片顯示各狀態的數量（取代原本的 `running`），一眼看出哪個專案輪到你；Sidebar 與 Session 分頁也用藍色／黃色標示。
+- **安裝腳本** `scripts/install.ps1`：一行指令下載指定版本的原始碼壓縮檔、安裝 npm 套件與 Electron、建立桌面與開始功能表捷徑；不需要 Git 或 GitHub 帳號，重新執行即可更新。
+- 測試：新增 `test/linked.test.js`，共 22 個。
 
 ## [0.1.0] - 2026-12-17
 
@@ -35,5 +41,6 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 移除
 - `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
 
-[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/BowenShiau/keel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/BowenShiau/keel/tree/v0.1.0

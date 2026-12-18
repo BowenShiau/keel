@@ -30,7 +30,9 @@ Keel 取代「開 PowerShell → 執行 `claude`」的工作方式，把 Claude 
 
 ## 安裝與啟動
 
-需要：Git、Node.js LTS、Claude Code（已登入）、VS Code（`Open File` 用）。完整步驟與版本見 [`setup.md`](setup.md)。
+**只想試用**：用安裝腳本，不需要 Git，見 [`install.md`](install.md)。
+
+**開發**需要：Git、Node.js LTS、Claude Code（已登入）、VS Code（`Open File` 用）。完整步驟與版本見 [`setup.md`](setup.md)。
 
 ```powershell
 git clone https://github.com/BowenShiau/keel.git

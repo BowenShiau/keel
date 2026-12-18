@@ -1,0 +1,67 @@
+# 安裝 Keel（給試用者）
+
+Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳本會幫你下載、安裝並建立捷徑，**不需要 Git，也不需要 GitHub 帳號**。
+
+> 只在 Windows 11 驗證過。
+
+## 1. 先準備
+
+| 程式 | 用途 | 安裝方式 |
+|---|---|---|
+| Node.js（LTS） | 執行 Keel | `winget install --id OpenJS.NodeJS.LTS -e` |
+| Claude Code | Keel 的每個 session 都是在跑 `claude` | `winget install --id Anthropic.ClaudeCode -e`，裝好後執行一次 `claude` 登入（需要 Claude 的訂閱或 API 帳號） |
+| VS Code（選用） | 只有 `Open File` 按鈕會用到 | [code.visualstudio.com](https://code.visualstudio.com/) |
+
+裝完 Node.js 後要**開一個新的 PowerShell 視窗**，才找得到 `node`。
+
+## 2. 安裝
+
+開 PowerShell，貼上：
+
+```powershell
+irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
+```
+
+腳本會：
+1. 檢查 Node.js、Claude Code、VS Code。
+2. 從 GitHub 下載 Keel 0.2.0 的原始碼壓縮檔，解壓到 `%LOCALAPPDATA%\Programs\Keel`。
+3. 安裝 npm 套件、下載 Electron（幾分鐘）。
+4. 在桌面與開始功能表建立 `Keel` 捷徑。
+
+想裝到別的地方，或不要建捷徑：先下載 [`install.ps1`](https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1)，再執行
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\Apps\Keel -NoShortcut
+```
+
+## 3. 開始用
+
+1. 點桌面的 `Keel` 捷徑。
+2. Project Panel 會列出你用 `claude` 開過、而且有 `CLAUDE.md` 的資料夾；其他資料夾用 `Add Project` 加入。
+3. 點專案 → `New Task` → `New Session`。第一次在某個資料夾開 session 時，`claude` 會問你是否信任這個資料夾：先點一下 terminal，再用鍵盤選。
+
+完整操作見 [`guide.md`](guide.md)。
+
+## 沒有 GitHub、專案也沒用 git 時
+
+| 功能 | 狀況 |
+|---|---|
+| Session、Task、進度檔、關聯資料夾、Session 狀態 | 都正常 |
+| `End Session` | Claude 照樣整理進度檔；到 commit／push 那步會停下來說明「不是 git repo」或「沒有遠端」 |
+| `Commit & Push` | 專案沒用 git 時沒有作用 |
+
+## 更新
+
+用新版本號重新執行安裝指令即可（例如把網址裡的 `v0.2.0` 換成新版）。安裝前先關掉 Keel。你的資料不會被動到：專案清單存在 `%APPDATA%\keel`，Task 進度檔在你自己的專案資料夾裡。
+
+## 移除
+
+1. 關掉 Keel。
+2. 刪除 `%LOCALAPPDATA%\Programs\Keel`，以及桌面與開始功能表的 `Keel` 捷徑。
+3. （選用）刪除 `%APPDATA%\keel`（Keel 的專案清單與設定）。專案資料夾裡的 `tasks/` 是你的工作紀錄，Keel 不會自動刪。
+
+## 遇到問題
+
+- `npm install` 出現 `node-pty ... install scripts not yet covered by allowScripts` 的警告：可以忽略，node-pty 會改用內附的預先編譯版。
+- 升級 Claude Code 時出現 `Access is denied`：要先關掉 Keel 和所有 Claude Code 視窗，見 [`setup.md`](setup.md)。
+- 其他問題請到 [GitHub Issues](https://github.com/BowenShiau/keel/issues) 回報。

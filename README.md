@@ -5,7 +5,15 @@
 > 名稱由來：Keel＝船的龍骨，撐起整艘船的骨架；也表示它是一個之後會持續往上加功能的平台。
 
 ## 怎麼跑
-安裝需求與步驟見 [`docs/setup.md`](docs/setup.md)。裝好後在本資料夾執行 `npm start`。
+**試用（不需要 Git 或 GitHub 帳號）**：先裝 Node.js 與 Claude Code，再在 PowerShell 執行
+
+```powershell
+irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
+```
+
+詳見 [`docs/install.md`](docs/install.md)。
+
+**開發**：安裝需求與步驟見 [`docs/setup.md`](docs/setup.md)。裝好後在本資料夾執行 `npm start`。
 
 使用方式與架構見 [`docs/guide.md`](docs/guide.md)。
 
@@ -80,7 +88,7 @@
 - 2026-12-17：**Task 加上目標、狀態切換、Delete、session 標題**：實測發現建立 Task 後沒地方寫目的，第一個 session 只能回「尚未定義」；清單也只看得到一句 summary，看不到各 session 做了什麼。改為：`New Task` 表單填名稱＋目標（寫入進度檔「## 目標」，由使用者決定、Claude 不自行改）；展開 Task 顯示目標、現況與結論、各 session 的一句話標題與紀錄（標題由 Claude 依系統提示更新）；點狀態標籤切換 Active／Paused／Done，Done 收在最下面；`⋯` → `Edit Goal`／`Delete`（有執行中 session 時擋下，確認視窗說明只有 commit 過才救得回）。
 - 2026-12-17：**`tasks/_index.md` 改為監看檔案自動更新**：原本只在 Keel 建 Task／開 session 時重新產生，Claude 改了進度檔的 frontmatter 後總覽會落後。改成 Keel 讀過專案的 Task 清單後就用 `fs.watch` 監看 `tasks/`，任一 Task 檔變動（300 ms 內合併）即重新產生 `_index.md`，並通知畫面重繪 Project View。忽略 `_index.md` 自身的事件以免迴圈。
 
-- 2026-12-18：**下一階段（v0.2）方向**：先讓自己用得順，打包成 `.exe` 放最後。新增兩個頁面：**Schedule**（時程：甘特圖、milestone、會議紀錄、小報告）與 **Wiki**（對 Keel 管理的文件提問，回答附出處）。順序：文件架構 → Schedule → Wiki。文件架構與已定規則見 [`docs/glossary.md`](docs/glossary.md)「文件架構：Schedule 與 Wiki」；`schedule.yaml` 用 YAML；時間用日曆天，甘特圖對應實際日曆（含週末、國定假日），工期由使用者自行調整。Wiki 知識條目在 `Add to Wiki` 或 `End Session` 時由 Claude 依進度檔提議、使用者確認；`Pending` 列出未被條目引用的紀錄防止遺漏。Schedule 支援相依關係（`after`，前一項延期後面自動推）；milestone 固定在 T+n；同一個 Task 可加進多個 Schedule。
+- 2026-12-18：**下一階段（v0.2）方向**（2026-12-19 改稱 v0.3：v0.2.0 先發給別人試用，內容是關聯資料夾與 Session 狀態）：先讓自己用得順，打包成 `.exe` 放最後。新增兩個頁面：**Schedule**（時程：甘特圖、milestone、會議紀錄、小報告）與 **Wiki**（對 Keel 管理的文件提問，回答附出處）。順序：文件架構 → Schedule → Wiki。文件架構與已定規則見 [`docs/glossary.md`](docs/glossary.md)「文件架構：Schedule 與 Wiki」；`schedule.yaml` 用 YAML；時間用日曆天，甘特圖對應實際日曆（含週末、國定假日），工期由使用者自行調整。Wiki 知識條目在 `Add to Wiki` 或 `End Session` 時由 Claude 依進度檔提議、使用者確認；`Pending` 列出未被條目引用的紀錄防止遺漏。Schedule 支援相依關係（`after`，前一項延期後面自動推）；milestone 固定在 T+n；同一個 Task 可加進多個 Schedule。
 - 2026-12-18：**Schedule 技術選型**：
   - **甘特圖自己用 SVG 畫**。理由：時間軸上可點擊的小報告標記只有商業版套件現成支援（dhtmlx-gantt 的 `addTaskLayer` 屬 PRO，見 [editions comparison](https://docs.dhtmlx.com/gantt/guides/editions-comparison/)）；我們的甘特圖唯讀、兩層、以天為單位，自己畫可控且不加依賴。排除：frappe-gantt（無階層、里程碑）、vis-timeline（無依賴箭頭）、Google Charts（無法離線）、apexcharts（授權複雜）、Bryntum（商業授權）。
   - **YAML 用 [`yaml`](https://github.com/eemeli/yaml)**（ISC）：寫回時保留註解與空行；`js-yaml` 不支援（[#624](https://github.com/nodeca/js-yaml/issues/624)）。
@@ -92,6 +100,7 @@
   - 載入與否是看模型能否說出 `CLAUDE.md` 裡的測試字串判斷的，對照組結果一致，但不是直接檢查 context。
 - 2026-12-18：**關聯資料夾介面**：放在 Task 清單上方、可收合；資料夾圖與清單都顯示，操作集中在清單（圖只用來看關係）；先選資料夾再填描述；`Edit` 可改描述和路徑；`Remove` 要確認；settings 裡原有的 `additionalDirectories` 照樣列出（路徑以 settings 為準）；變更只對新 session 生效並提示。細節見詞彙表「關聯資料夾的介面」。考慮過：只有圖、點節點操作（路徑和勾選狀態不好讀）；只管 Keel 加的路徑（要另外記來源，兩邊容易不一致）。
 - 2026-12-19：**Session 狀態（`Working`／`Needs you`）讀 terminal 標題判斷**。Claude Code 會把標題設成 `✳ <標題>`（閒置）或 `◐`／`◑`…（工作中），Keel 用 xterm.js 的 `onTitleChange` 判斷。考慮過：官方的 OSC 7501（Program Status Protocol，[terminal-config](https://code.claude.com/docs/en/terminal-config)）——實測 Windows ConPTY 會先自行回應 DA1，Claude 收不到 Keel 的支援回覆，判定不支援；hooks（`Stop`、`PermissionRequest` 等，[hooks](https://code.claude.com/docs/en/hooks)）——可再分出「等核准」，但要多一條 hook 回報管道，需要時再加。風險：標題格式文件沒寫，改版可能失效。
+- 2026-12-19：**發 v0.2.0 給別人試用，用安裝腳本從原始碼安裝**。`scripts/install.ps1` 下載 tag 的原始碼壓縮檔（GitHub 自動產生，公開 repo 不需登入）→ `npm install` → 下載 Electron → 建捷徑；裝在 `%LOCALAPPDATA%\Programs\Keel`，重新執行即更新。腳本只用 ASCII：Windows PowerShell 5.1 讀沒有 BOM 的檔案會用系統 codepage，中文會亂碼。考慮過：打包成 `.exe`（不用裝 Node.js，但要處理 node-pty 原生模組與程式碼簽章，放到之後的 Task）；只寫手動步驟（要裝 Git、步驟多）。原本的 v0.2（Schedule、Wiki）改稱 v0.3。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

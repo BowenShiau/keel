@@ -137,7 +137,7 @@ updated: 2026-12-17
 - 次要：session 標題（transcript 存在時）。
 - 點結果 → 跳到該 Task、捲到符合的紀錄。
 
-## 文件架構：Schedule 與 Wiki（規劃中，v0.2）
+## 文件架構：Schedule 與 Wiki（規劃中，v0.3）
 
 ```
 <主資料夾>/
