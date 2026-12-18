@@ -91,6 +91,7 @@
   - `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` 只載入 `--add-dir` 帶入資料夾的 `CLAUDE.md`，settings 的 `additionalDirectories` 不受影響；沒設這個變數時，`--add-dir` 也不載入。設計可照原案實作。
   - 載入與否是看模型能否說出 `CLAUDE.md` 裡的測試字串判斷的，對照組結果一致，但不是直接檢查 context。
 - 2026-12-18：**關聯資料夾介面**：放在 Task 清單上方、可收合；資料夾圖與清單都顯示，操作集中在清單（圖只用來看關係）；先選資料夾再填描述；`Edit` 可改描述和路徑；`Remove` 要確認；settings 裡原有的 `additionalDirectories` 照樣列出（路徑以 settings 為準）；變更只對新 session 生效並提示。細節見詞彙表「關聯資料夾的介面」。考慮過：只有圖、點節點操作（路徑和勾選狀態不好讀）；只管 Keel 加的路徑（要另外記來源，兩邊容易不一致）。
+- 2026-12-19：**Session 狀態（`Working`／`Needs you`）讀 terminal 標題判斷**。Claude Code 會把標題設成 `✳ <標題>`（閒置）或 `◐`／`◑`…（工作中），Keel 用 xterm.js 的 `onTitleChange` 判斷。考慮過：官方的 OSC 7501（Program Status Protocol，[terminal-config](https://code.claude.com/docs/en/terminal-config)）——實測 Windows ConPTY 會先自行回應 DA1，Claude 收不到 Keel 的支援回覆，判定不支援；hooks（`Stop`、`PermissionRequest` 等，[hooks](https://code.claude.com/docs/en/hooks)）——可再分出「等核准」，但要多一條 hook 回報管道，需要時再加。風險：標題格式文件沒寫，改版可能失效。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

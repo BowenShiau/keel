@@ -70,7 +70,6 @@ async function renderProjects() {
     return;
   }
   for (const p of projects) {
-    const live = sessionsOf(p.path).filter((s) => !s.ended).length;
     const remove = button('✕', async () => {
       await keel.removeProject(p.path);
       renderProjects();
@@ -78,7 +77,7 @@ async function renderProjects() {
     const card = el('div', { className: `card${p.exists ? '' : ' missing'}` },
       el('div', { className: 'card-head' },
         el('span', { className: 'card-name', textContent: p.name }),
-        live ? el('span', { className: 'badge live', textContent: `${live} running` }) : null,
+        cardStatus(p.path),
         !p.exists ? el('span', { className: 'badge warn', textContent: '資料夾不存在' })
           : !p.hasClaudeMd ? el('span', { className: 'badge warn', textContent: '無 CLAUDE.md' }) : null,
         remove),
@@ -89,6 +88,47 @@ async function renderProjects() {
     // 已有 session → 回到最後使用的分頁；沒有 → 進入 Project View
     if (p.exists) card.addEventListener('click', () => openProject(p));
     list.append(card);
+  }
+}
+
+// ---------------- Session 狀態：Working／Needs you ----------------
+// 讀 Claude Code 設定的 terminal 標題（實測行為、文件沒寫，改版可能失效）：
+// 開頭 ✳ ＝ 需要你（回答完畢、等核准、提問、剛開）；其他符號（◐◑… 旋轉中）＝工作中；其他標題（如啟動時的 claude）不改狀態
+function statusFromTitle(title, prev) {
+  if (title.startsWith('✳')) return 'needs';
+  if (/^[^\w\s] /.test(title)) return 'working';
+  return prev;
+}
+
+const STATUS_LABEL = { working: 'Working', needs: 'Needs you' };
+
+function statusCounts(projectPath) {
+  const live = sessionsOf(projectPath).filter((s) => !s.ended);
+  return { working: live.filter((s) => s.status === 'working').length, needs: live.filter((s) => s.status === 'needs').length };
+}
+
+// Project Panel 卡片上的 `Working 1`、`Needs you 2`（0 的不顯示）；狀態變了只換這一塊，不重讀專案清單
+function cardStatus(projectPath) {
+  const box = el('span', { className: 'card-status' });
+  box.dataset.path = projectPath;
+  fillCardStatus(box);
+  return box;
+}
+
+function fillCardStatus(box) {
+  const c = statusCounts(box.dataset.path);
+  box.replaceChildren(
+    c.working ? el('span', { className: 'badge working', textContent: `${STATUS_LABEL.working} ${c.working}` }) : '',
+    c.needs ? el('span', { className: 'badge needs', textContent: `${STATUS_LABEL.needs} ${c.needs}` }) : '');
+}
+
+function setSessionStatus(s, status) {
+  if (s.status === status) return;
+  s.status = status;
+  document.querySelectorAll('.card-status').forEach(fillCardStatus);
+  if (!$('session-view').classList.contains('hidden')) {
+    renderSidebar();
+    if (s.project.path === activeProject) renderTabs();
   }
 }
 
@@ -150,11 +190,11 @@ function renderSidebar() {
   const ul = $('open-projects');
   ul.replaceChildren();
   for (const project of openProjects.values()) {
-    const list = sessionsOf(project.path);
-    const live = list.filter((s) => !s.ended).length;
+    const c = statusCounts(project.path);
     const li = el('li', { className: project.path === activeProject ? 'active' : '', title: project.path },
       el('span', { className: 'open-project-name', textContent: project.name }),
-      list.length ? el('span', { className: 'open-project-count', textContent: live === list.length ? `${live}` : `${live}/${list.length}` }) : null,
+      c.working ? el('span', { className: 'st working', textContent: c.working, title: `${STATUS_LABEL.working} ${c.working}` }) : null,
+      c.needs ? el('span', { className: 'st needs', textContent: c.needs, title: `${STATUS_LABEL.needs} ${c.needs}` }) : null,
       button('✕', () => closeProject(project.path), { className: 'open-project-close', title: '關閉這個專案' }));
     li.addEventListener('click', () => openProject(project));
     ul.append(li);
@@ -171,10 +211,12 @@ function renderTabs() {
   nav.append(tasksTab);
   for (const s of sessionsOf(activeProject)) {
     const time = s.startedAt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+    const status = s.ended ? 'ended' : s.status;
     const t = el('div', {
       className: ['tab', s.id === tab && 'active', s.ended && 'ended'].filter(Boolean).join(' '),
-      title: `開始於 ${time}${s.task ? ` · Task：${s.task}` : ''}${s.ended ? '（已結束）' : ''}\nsession ${s.sessionId}`,
-    }, el('span', { textContent: s.ending ? `${s.label}（結束中）` : s.label }),
+      title: `${s.ended ? 'Ended' : STATUS_LABEL[s.status]} · 開始於 ${time}${s.task ? ` · Task：${s.task}` : ''}\nsession ${s.sessionId}`,
+    }, el('span', { className: `tab-dot ${status}` }),
+    el('span', { textContent: s.ending ? `${s.label}（結束中）` : s.label }),
     button('✕', () => closeSession(s.id), { className: 'tab-close', title: '結束並關閉這個 session' }));
     t.addEventListener('click', () => selectTab(s.id));
     nav.append(t);
@@ -703,8 +745,11 @@ async function newSession(project, mode = {}) {
     sessionCounter.set(project.path, no);
     label = `Session ${no}`;
   }
-  sessions.set(id, { id, sessionId, label, task: mode.task, project, term, fit, el: box, startedAt: new Date(), ended: false });
+  // 剛啟動到 Claude 設好標題之前算工作中
+  const s = { id, sessionId, label, task: mode.task, project, term, fit, el: box, startedAt: new Date(), ended: false, status: 'working' };
+  sessions.set(id, s);
   term.onData((d) => keel.input(id, d));
+  term.onTitleChange((title) => setSessionStatus(s, statusFromTitle(title, s.status)));
   selectTab(id);
 }
 
@@ -740,8 +785,9 @@ keel.onExit((id, code) => {
   if (!s) return;
   s.ended = true;
   s.term.write(`\r\n\x1b[90m[session 已結束，exit code ${code}]\x1b[0m\r\n`);
+  document.querySelectorAll('.card-status').forEach(fillCardStatus);
+  if (!$('session-view').classList.contains('hidden')) renderSidebar();
   if (s.project.path === activeProject) {
-    renderSidebar();
     renderTabs();
     renderSessionActions();
   }

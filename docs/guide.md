@@ -65,7 +65,7 @@ npm start
 
 | 元素 | 說明 |
 |---|---|
-| 專案卡片 | 名稱、路徑、Task 狀態統計（例如 `2 Active · 1 Done`）、上次使用時間、執行中 session 數（`2 running`） |
+| 專案卡片 | 名稱、路徑、Task 狀態統計（例如 `2 Active · 1 Done`）、上次使用時間、各 [Session 狀態](#session-狀態)的數量（例如 `Working 1`、`Needs you 2`，0 的不顯示） |
 | `Add Project` | 手動加入一個資料夾 |
 | `Refresh` | 重新掃描專案清單 |
 | 卡片上的 ✕ | 從清單移除，**不會刪除資料夾**。自動帶入的專案會記成隱藏，之後不再出現 |
@@ -92,9 +92,9 @@ npm start
 | 元素 | 說明 |
 |---|---|
 | **Version 選單**（視窗最上方） | 開發者、版本號、版本日期 |
-| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；下方列出開啟中的專案與 session 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
+| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
 | **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Commit & Push`、`End Session` 只在 session 分頁出現；`New Session` 開一個未歸類 session |
-| **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，滑過看開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」 |
+| **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，前面的圓點是狀態（藍色閃爍＝Working、黃色＝Needs you、空心＝Ended），滑過看狀態、開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」 |
 | **Terminal** | xterm.js 畫面。選單式問題（例如信任資料夾）要先點這裡再用鍵盤操作；選取文字後 Ctrl+C 複製，沒選取時 Ctrl+C 照常送給 `claude` |
 | **Composer** | Enter 換行、Ctrl+Enter 或 `Send` 送出；貼上圖片、拖入檔案會插入路徑 |
 | **Splitter** | 拖曳調整 Terminal 與 Composer 的高度 |
@@ -151,6 +151,18 @@ Tasks                                          [New Task] [New Session（未歸�
 | 接續舊 session | 展開 Task → 該 session 的 `Resume`（`claude --resume <UUID>`）。transcript 只在原本那台電腦上，換電腦接不回來 |
 | 存檔（不關閉） | `Commit & Push` |
 | 結束 | `End Session` → 看完回報 → `Close Session` |
+
+### Session 狀態
+
+| 狀態 | 意思 | 顯示 |
+|---|---|---|
+| `Working` | Claude 正在處理（思考、執行工具、輸出回答） | 藍色 |
+| `Needs you` | Claude 停下來等你：回答完畢、等你核准權限、問你問題，或剛開還沒送 prompt | 黃色（醒目） |
+| `Ended` | `claude` 已退出 | 空心圓點、分頁斜體，不列入統計 |
+
+- 在 Project Panel 看哪張卡片有 `Needs you`，就知道哪個專案輪到你。
+- 判斷方式是讀 Claude Code 設定的 terminal 標題（開頭 `✳` ＝ 等你，旋轉符號＝工作中）。這是實測觀察到的行為、官方文件沒寫，Claude Code 改版可能讓它失效；失效時通常會一直顯示 `Working`。
+- Claude Code 有官方的狀態協定 OSC 7501，但在 Windows 的 ConPTY 下 Keel 無法完成它的支援偵測，所以沒用（細節見 Task「Session 狀態顯示」）。
 
 ### `Commit & Push` 與 `End Session` 做了什麼
 
@@ -372,5 +384,6 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
 - Session 間傳訊息在 Keel 裡還沒實測；分頁不顯示各 session 的收訊名稱（第二版）。
 - 換電腦後無法 `Resume` 另一台電腦的 session（transcript 只在本機）。
 - `Resume` 時再帶一次 `--append-system-prompt`，新規則是否取代 session 原本記錄的規則，尚未實測。
+- Session 狀態靠 terminal 標題判斷（文件沒寫），Claude Code 改版可能失效；`Working` 與 `Needs you` 之外分不出「等核准」。
 - 關聯資料夾改了之後，已開的 session 會不會自動讀到 `settings.local.json` 的變更，尚未實測（Keel 一律提示重開）。
 - 第二版規劃：`Create Project` 範本、搜尋、Claude 建議 Task 名稱、顯示收訊名稱、打包成 `.exe`。

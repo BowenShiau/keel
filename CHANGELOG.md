@@ -12,6 +12,7 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
   - 資料夾圖：專案在中間、關聯資料夾圍繞，線上標描述；★ 表示載入 `CLAUDE.md`，虛線表示資料夾不存在；點節點跳到清單那一列。
   - 路徑存在專案的 `.claude/settings.local.json`；它沒被 git 排除時，Keel 會先問要不要加進 `.gitignore`。
   - 變更後，已開著的 session 會提示要重開才生效。
+- **Session 狀態**：每個 session 顯示 `Working`（Claude 正在處理）或 `Needs you`（回答完畢、等核准或等你回覆）。Project Panel 卡片顯示各狀態的數量（取代原本的 `running`），一眼看出哪個專案輪到你；Sidebar 與 Session 分頁也用藍色／黃色標示。
 
 ## [0.1.0] - 2026-12-17
 

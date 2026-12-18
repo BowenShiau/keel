@@ -36,7 +36,7 @@ Project Panel（專案面板）
 | 開啟專案 | Open Project | `Open Project` | 從專案面板選一個專案，進入專案畫面 | open session |
 | 新 session | New Session | `New Session` | 在某個 Task 下開新 session；Keel 自動叫 Claude 先讀該 Task 的進度檔 | create session |
 | 接續 session | Resume Session | `Resume` | 回到某個舊 session 帶著完整對話繼續（`claude --resume <id>`） | open session |
-| 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、執行中 session 數）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
+| 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、各 Session 狀態的數量）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
 | 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
 | 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類則先建議歸到哪個 Task，等使用者確認）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
@@ -74,6 +74,17 @@ Project Panel（專案面板）
 
 - 在 Project View 點 Task 列上的狀態標籤即可切換；Claude 也可在得出結論時更新。
 - `Done` 的 Task 收在 Task 清單最下面可收合的「Done」區，不會消失。
+
+## Session 狀態
+| 狀態 | 介面 | 意義 |
+|---|---|---|
+| 工作中 | `Working` | Claude 正在處理一輪對話（思考、執行工具、輸出回答） |
+| 需要你 | `Needs you` | Claude 停下來等使用者：回答完畢、等核准權限、向使用者提問，或剛開還沒送 prompt |
+| 已結束 | `Ended` | `claude` 程式已退出（`/exit`、當掉）；分頁以斜體顯示，不列入統計 |
+
+- 只對 Keel 開的 session 有效。判斷方式：讀 Claude Code 設定的 terminal 標題，開頭 `✳` ＝ 需要你，其他符號（`◐`、`◑`…旋轉中）＝工作中。這是實測觀察到的行為、文件沒寫，Claude Code 改版可能失效（見 Task「Session 狀態顯示」）。
+- 等核准和回答完畢在標題上一樣，所以合併成「需要你」。
+- 顯示在 Project Panel 卡片（`Working 1`、`Needs you 2`，數量為 0 的不顯示）、Sidebar 的專案列與 Session 分頁。取代原本的 `running`。
 
 ## 關聯資料夾的介面
 - 位置：Project View 的 Task 清單上方，可收合的「Linked Folders（N）」區塊，標題列有 `Add Linked Folder`。

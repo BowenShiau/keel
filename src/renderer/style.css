@@ -97,7 +97,10 @@ button.path:hover { color: var(--text); }
 
 .badge { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--border); color: var(--muted); }
 .badge.warn { color: var(--warn); border-color: var(--warn); }
-.badge.live { color: var(--ok); border-color: var(--ok); }
+.card-status { display: flex; gap: 6px; }
+/* Session 狀態：Working 低調、Needs you 醒目 */
+.badge.working { color: #4fc1ff; border-color: #4fc1ff; }
+.badge.needs { color: #1e1e1e; background: var(--warn); border-color: var(--warn); font-weight: 600; }
 
 .empty { color: var(--muted); padding: 24px 0; }
 
@@ -137,7 +140,9 @@ button.path:hover { color: var(--text); }
 #open-projects li:hover { background: #2a2d2e; }
 #open-projects li.active { background: var(--active); }
 .open-project-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.open-project-count { color: var(--muted); font-size: 11px; }
+.st { font-size: 11px; line-height: 16px; min-width: 16px; padding: 0 5px; border-radius: 8px; text-align: center; }
+.st.working { color: #4fc1ff; border: 1px solid #4fc1ff; }
+.st.needs { color: #1e1e1e; background: var(--warn); font-weight: 600; }
 .open-project-close { padding: 0 5px; background: transparent; border-color: transparent; color: var(--muted); visibility: hidden; }
 #open-projects li:hover .open-project-close { visibility: visible; }
 
@@ -314,6 +319,11 @@ button.status:hover { background: #45494e; }
   cursor: pointer;
   white-space: nowrap;
 }
+.tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.tab-dot.working { background: #4fc1ff; animation: tab-pulse 1.2s ease-in-out infinite; }
+.tab-dot.needs { background: var(--warn); }
+.tab-dot.ended { border: 1px solid var(--muted); }
+@keyframes tab-pulse { 50% { opacity: 0.3; } }
 .tab:hover { background: #2a2d2e; }
 .tab.active { background: var(--bg); color: var(--text); box-shadow: inset 0 2px 0 var(--accent-hover); }
 .tab.ended { font-style: italic; }
