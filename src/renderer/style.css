@@ -228,6 +228,53 @@ button.status:hover { background: #45494e; }
   white-space: pre-wrap;
 }
 
+/* 關聯資料夾：Task 清單上方可收合的區塊 */
+.linked { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.lf-header { cursor: pointer; }
+.lf-header:hover h2 { color: #fff; }
+.lf-empty { padding: 4px 0 0 20px; }
+.lf-notice {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #2b2a1f;
+  border: 1px solid #5c5320;
+  border-radius: 6px;
+  line-height: 1.5;
+}
+.lf-graph { margin-bottom: 10px; }
+.lf-graph svg { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto; font: 12px "Segoe UI", "Microsoft JhengHei UI", sans-serif; }
+.lf-edge { stroke: #5a5a5a; stroke-width: 1.5; }
+.lf-edge.missing { stroke-dasharray: 5 4; }
+.lf-label rect { fill: var(--bg); }
+.lf-label text { fill: var(--muted); font-size: 11px; }
+.lf-node rect { fill: var(--panel); stroke: #5a5a5a; stroke-width: 1.2; }
+.lf-node text { fill: var(--text); }
+.lf-node.center rect { fill: var(--active); stroke: var(--accent-hover); }
+.lf-node.center text { font-weight: 600; }
+.lf-node.linked { cursor: pointer; }
+.lf-node.linked:hover rect { stroke: var(--accent-hover); }
+.lf-node.missing rect { stroke: #f48771; stroke-dasharray: 4 3; }
+.lf-node.missing text { fill: #f48771; }
+.lf-legend { text-align: center; font-size: 11px; margin-top: 4px; }
+.lf-list { display: flex; flex-direction: column; gap: 4px; }
+.lf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.lf-row.flash { animation: lf-flash 1.6s ease-out; }
+@keyframes lf-flash { from { background: var(--active); border-color: var(--accent-hover); } }
+.lf-name { font-weight: 600; white-space: nowrap; }
+.lf-path { color: var(--muted); font-size: 12px; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-check { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.lf-check:has(input:disabled) { opacity: 0.5; cursor: default; }
+.task-form .lf-check { grid-column: 2; padding-top: 0; font-size: 13px; }
+
 .done-head { margin-top: 10px; padding: 6px 4px; color: var(--muted); cursor: pointer; }
 .done-head:hover { color: var(--text); }
 

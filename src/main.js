@@ -10,6 +10,7 @@ const { ProjectStore } = require('./projects');
 const pkg = require('../package.json');
 const tasks = require('./tasks');
 const rules = require('./rules');
+const linked = require('./linked');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
 function findClaude() {
@@ -105,7 +106,69 @@ ipcMain.handle('rules:status', (_e, dir) => ({
 ipcMain.handle('rules:apply', (_e, dir) => attempt(() => rules.applyRules(dir)));
 ipcMain.handle('rules:skip', (_e, dir) => store.skipRules(dir));
 
-ipcMain.handle('tasks:prompt', (_e, kind, task, sessionId) =>
+// ---- 關聯資料夾 ----
+// 路徑以 settings.local.json 為準（包含不是 Keel 加的），描述與勾選從 Keel 設定檔補上
+ipcMain.handle('linked:list', (_e, dir) => {
+  try {
+    return {
+      folders: linked.readPaths(dir).map((p) => ({ path: p, ...store.linkedMeta(dir, p), ...linked.folderInfo(p) })),
+    };
+  } catch (err) {
+    return { folders: [], error: err.message };
+  }
+});
+ipcMain.handle('linked:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return { path: r.filePaths[0], ...linked.folderInfo(r.filePaths[0]) };
+});
+ipcMain.handle('linked:info', (_e, folder) => linked.folderInfo(folder));
+
+// 寫 settings.local.json 前先看 git：已被追蹤 → 不寫；未追蹤也未排除 → 回傳 needIgnore，畫面問過使用者再呼叫 linked:ignore
+function settingsWritable(dir) {
+  const state = linked.gitState(dir);
+  if (state === 'tracked') {
+    throw new Error(`${linked.LOCAL_SETTINGS} 已被 git 追蹤，寫入路徑會把本機絕對路徑 commit 出去。請先執行 git rm --cached ${linked.LOCAL_SETTINGS} 並加進 .gitignore。`);
+  }
+  return state !== 'untracked';
+}
+
+// item：{ path, description, loadClaudeMd, oldPath? }；oldPath 有值是 Edit
+ipcMain.handle('linked:save', (_e, dir, item) => {
+  try {
+    const folder = path.resolve(item.path.trim());
+    const renamed = item.oldPath && linked.norm(item.oldPath) !== linked.norm(folder);
+    if (!item.oldPath || renamed) {
+      if (!linked.folderInfo(folder).exists) throw new Error(`資料夾不存在：${folder}`);
+      if (linked.norm(folder) === linked.norm(dir)) throw new Error('不能把專案資料夾本身加為關聯資料夾。');
+      if (linked.readPaths(dir).some((p) => linked.norm(p) === linked.norm(folder))) throw new Error(`已經是關聯資料夾：${folder}`);
+      if (!settingsWritable(dir)) return { ok: false, needIgnore: true };
+      if (renamed) linked.replacePath(dir, item.oldPath, folder);
+      else linked.addPath(dir, folder);
+    }
+    if (renamed) store.setLinkedMeta(dir, item.oldPath, null);
+    const loadClaudeMd = item.loadClaudeMd ?? store.linkedMeta(dir, item.oldPath || folder).loadClaudeMd;
+    store.setLinkedMeta(dir, folder, { description: item.description, loadClaudeMd });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle('linked:setLoad', (_e, dir, folder, load) => attempt(() =>
+  store.setLinkedMeta(dir, folder, { ...store.linkedMeta(dir, folder), loadClaudeMd: load })));
+ipcMain.handle('linked:remove', (_e, dir, folder) => {
+  try {
+    if (!settingsWritable(dir)) return { ok: false, needIgnore: true };
+    linked.removePath(dir, folder);
+    store.setLinkedMeta(dir, folder, null);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle('linked:ignore', (_e, dir) => attempt(() => linked.ignoreSettings(dir)));
+
+ipcMain.handle('tasks:prompt',(_e, kind, task, sessionId) =>
   (kind === 'end' ? tasks.endPrompt : tasks.commitPrompt)(task, sessionId));
 ipcMain.handle('tasks:open', (_e, dir, name) => openInVSCode(path.join(dir, 'tasks', `${name}.md`)));
 
@@ -135,15 +198,30 @@ function claudeArgs(cwd, mode) {
   return { sessionId, args: ['--session-id', sessionId, '--append-system-prompt', tasks.UNASSIGNED_PROMPT] };
 }
 
+// 勾了載入 CLAUDE.md 的關聯資料夾：另外用 --add-dir 帶入，並只為這個 session 設環境變數，
+// 讓 Claude Code 載入它們的 CLAUDE.md（settings 的 additionalDirectories 不受這個變數影響，2026-12-18 實測）
+// --add-dir 收多個值，放在最前面，免得吃掉最後的初始 prompt
+function linkedClaudeMd(cwd) {
+  let paths = [];
+  try { paths = linked.readPaths(cwd); } catch { /* settings 壞掉：不帶 */ }
+  const dirs = paths.filter((p) => store.linkedMeta(cwd, p).loadClaudeMd && linked.folderInfo(p).hasClaudeMd);
+  if (!dirs.length) return { args: [], env: process.env };
+  return {
+    args: dirs.flatMap((p) => ['--add-dir', p]),
+    env: { ...process.env, CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: '1' },
+  };
+}
+
 ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
   const id = nextId++;
   const { args, sessionId } = claudeArgs(cwd, mode);
-  const term = pty.spawn(CLAUDE, args, {
+  const extra = linkedClaudeMd(cwd);
+  const term = pty.spawn(CLAUDE, [...extra.args, ...args], {
     name: 'xterm-256color',
     cols,
     rows,
     cwd,
-    env: process.env,
+    env: extra.env,
   });
   sessions.set(id, term);
   term.onData((data) => send('pty:data', id, data));

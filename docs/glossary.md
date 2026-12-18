@@ -26,7 +26,7 @@ Project Panel（專案面板）
 |---|---|---|---|---|
 | 專案 | Project | — | 一個**有 `CLAUDE.md` 的主資料夾**，加上登記的關聯資料夾。有沒有 `CLAUDE.md` 是判定條件 | — |
 | 主資料夾 | Main folder | — | 專案根目錄，放 `CLAUDE.md`；session 的工作目錄 | 專案目錄、根目錄（混用時） |
-| 關聯資料夾 | Linked folder | `Add Linked Folder` | 專案會用到的其他資料夾，記路徑與功能描述。路徑寫進專案的 `.claude/settings.local.json`（`permissions.additionalDirectories`，本機、不進 git），直接開 `claude` 也會帶入；描述與「是否載入其 `CLAUDE.md`」（每個各自勾選，預設不載入）存在 Keel 設定檔。Project View 顯示資料夾圖：主資料夾在中間、關聯資料夾圍繞，線上標功能描述 | 相依資料夾、外部資料夾 |
+| 關聯資料夾 | Linked folder | `Add Linked Folder` | 專案會用到的其他資料夾，記路徑與功能描述。路徑寫進專案的 `.claude/settings.local.json`（`permissions.additionalDirectories`，本機、不進 git），直接開 `claude` 也會帶入；描述與「是否載入其 `CLAUDE.md`」（每個各自勾選，預設不載入）存在 Keel 設定檔。Project View 顯示資料夾圖：主資料夾在中間、關聯資料夾圍繞，線上標功能描述。介面細節見下方「關聯資料夾的介面」 | 相依資料夾、外部資料夾 |
 | 任務 | Task | `New Task` | 專案下的一項工作（電路檢查、文件撰寫…）。建立時填名稱與目標（目標可留空）；之後可由 Claude 依描述建議名稱（v2）。每個 Task 有一份進度檔 | 主題、議題 |
 | 目標 | Goal | `Edit Goal` | Task 要做什麼、做到什麼程度算完成，寫在進度檔「## 目標」。**由使用者決定**：在畫面填寫或修改；Claude 只能提議，使用者確認後才寫入 | 描述、說明 |
 | 刪除 Task | Delete | `Delete`（在 `⋯` 選單） | 刪除進度檔與附件資料夾 `tasks/<名稱>/`，重新產生 Task index。有執行中的 session 時擋下；Claude 的 transcript 不刪。做完的 Task 應改成 `Done`，不要刪 | — |
@@ -74,6 +74,16 @@ Project Panel（專案面板）
 
 - 在 Project View 點 Task 列上的狀態標籤即可切換；Claude 也可在得出結論時更新。
 - `Done` 的 Task 收在 Task 清單最下面可收合的「Done」區，不會消失。
+
+## 關聯資料夾的介面
+- 位置：Project View 的 Task 清單上方，可收合的「Linked Folders（N）」區塊，標題列有 `Add Linked Folder`。
+- 區塊內上面是資料夾圖、下面是清單；所有操作都在清單上，圖只用來看關係，點節點會捲到清單對應的那一列並標亮。
+- 資料夾圖：主資料夾在中間；節點寫資料夾名（最後一層），hover 顯示完整路徑；連線上標描述，太長截短加 `…`；有勾載入 `CLAUDE.md` 的節點加 ★；路徑不存在的節點用虛線、紅字。
+- 清單每一列：路徑、描述、`CLAUDE.md` 勾選框（該資料夾沒有 `CLAUDE.md` 時停用）、`⋯` → `Edit`／`Remove`。
+- `Add Linked Folder`：先開系統的選資料夾視窗，選完出現內嵌表單（路徑可改、描述、載入 `CLAUDE.md` 勾選框）→ `Add`。
+- `Edit`：可改描述和路徑。`Remove`：跳確認視窗，說明只移除關聯、不刪資料夾本身，描述會一起刪掉。
+- `settings.local.json` 裡原本就有、不是 Keel 加的 `additionalDirectories` 照樣列出，描述空白，可以補填；`Remove` 一樣從 settings 刪除。路徑以 settings 為準。
+- 變更只對之後開的 session 生效；有開著的 session 時，清單上方提示「已開著的 N 個 session 要重開才生效」，不自動重開。
 
 ## 記憶管理（三層）
 
@@ -192,4 +202,4 @@ updated: 2026-12-18
 - 臨時專案（Scratch project）：不做，當一般專案即可。
 
 ## 待定
-- （已定 2026-12-18）關聯資料夾的儲存位置：見詞彙表「關聯資料夾」。待實測 `settings.local.json` 的 `additionalDirectories` 是否生效。
+- （已定 2026-12-18）關聯資料夾的儲存位置：見詞彙表「關聯資料夾」。已實測 `settings.local.json` 的 `additionalDirectories` 生效（2026-12-18，見 README）。

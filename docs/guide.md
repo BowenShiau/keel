@@ -102,6 +102,14 @@ npm start
 ### Project View（`Tasks` 分頁）
 
 ```
+▾ Linked Folders（3）                                        [Add Linked Folder]
+              circuits
+                 │ 參考電路與 BOM
+    specs ──── demo ──── shared-lib ★
+  客戶規格書          共用工具與規則…
+  circuits    C:\work\circuits     參考電路與 BOM          ☐ CLAUDE.md  ⋯
+  shared-lib  C:\work\shared-lib   共用工具與規則…          ☑ CLAUDE.md  ⋯
+──────────────────────────────────────────────────────────────────────────
 Tasks                                          [New Task] [New Session（未歸類）]
 ┌ Keel 規則提示列（CLAUDE.md 沒有規則時才出現）                              ┐
 ▾ 電路檢查   [Active]  一句話 summary        2026-12-17  2 sessions [New Session] ⋯
@@ -118,6 +126,7 @@ Tasks                                          [New Task] [New Session（未歸�
 - Task 依最後更新日期排序，`Done` 的收在最下面可收合的區塊。
 - 點 Task 列展開；點 session 列看它的紀錄。
 - `Resume`：session 已關閉時接續；`Go to`：還開著時切過去。
+- 最上面是關聯資料夾（可收合），見[關聯資料夾](#關聯資料夾)。
 
 ---
 
@@ -173,6 +182,23 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 
 規則用 `<!-- keel:start … -->`／`<!-- keel:end -->` 包住，Keel 只動這兩個標記之間。目的是讓**不透過 Keel、直接開 `claude`** 時，Claude 也知道要讀 `tasks/_index.md`、照格式寫進度檔。想停用就把整段刪掉。
 
+### 關聯資料夾
+
+專案會用到的其他資料夾（參考資料、共用程式庫…）。加入後，這個專案的 Claude 就能讀寫那些資料夾，不會每次都問權限。
+
+| 想做的事 | 操作 |
+|---|---|
+| 加入 | `Add Linked Folder` → 選資料夾 → 填描述，要不要載入它的 `CLAUDE.md` → `Add` |
+| 改描述或路徑 | 清單列的 `⋯` → `Edit` |
+| 載入／不載入它的 `CLAUDE.md` | 勾清單列的 `CLAUDE.md`（資料夾裡沒有 `CLAUDE.md` 時不能勾） |
+| 移除 | `⋯` → `Remove`。只移除關聯，不刪資料夾 |
+| 找到某個資料夾在清單哪一列 | 點資料夾圖上的節點 |
+
+- 路徑寫進專案的 `.claude/settings.local.json`（`permissions.additionalDirectories`），**直接開 `claude` 也有效**。這個檔案不該進 git：第一次寫入時，若它沒被 git 排除，Keel 會問你要不要加進 `.gitignore`；已經被 git 追蹤的話 Keel 不寫入，請先 `git rm --cached .claude/settings.local.json`。
+- 檔案裡原本就有的路徑（不是 Keel 加的）也會列出來，描述空白，可以用 `Edit` 補上。
+- 載入 `CLAUDE.md` 只對 **Keel 開的 session** 有效：Keel 開 session 時另外用 `--add-dir` 帶入這些資料夾，並設 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`（[memory](https://code.claude.com/docs/en/memory.md#load-from-additional-directories)）。
+- 變更只對之後開的 session 生效；有開著的 session 時，區塊上方會提示要重開。
+
 ### 把資訊交給其他 session
 
 | 情況 | 做法 |
@@ -195,7 +221,8 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | Task 附件（選用） | `<專案>/tasks/<Task 名稱>/` | 是 | 是 |
 | Task 總覽 | `<專案>/tasks/_index.md` | **否**（`tasks/.gitignore` 排除），Keel 自動產生 | Keel 打開專案時重新產生 |
 | Keel 規則 | `<專案>/CLAUDE.md` 的標記區塊 | 是 | 是 |
-| 專案清單（手動加入、隱藏、`noRules`） | `<userData>/projects.json`（Windows 為 `%APPDATA%\keel\projects.json`） | — | 否 |
+| 專案清單（手動加入、隱藏、`noRules`）、關聯資料夾的描述與是否載入 `CLAUDE.md`（`linked`） | `<userData>/projects.json`（Windows 為 `%APPDATA%\keel\projects.json`） | — | 否 |
+| 關聯資料夾的路徑 | `<專案>/.claude/settings.local.json` 的 `permissions.additionalDirectories` | **否**（Keel 確認它被排除才寫入） | 否 |
 | Session 對話（transcript） | `~/.claude/projects/<專案>/<UUID>.jsonl`（Claude Code 管理） | — | 否 |
 | Composer 貼上的圖片 | `%TEMP%\keel-images\` | — | 否 |
 
@@ -245,6 +272,7 @@ updated: 2026-12-17
 │ src/projects.js  專案清單（ProjectStore）        │ IPC  │ src/renderer/renderer.js         │
 │ src/tasks.js     進度檔讀寫、_index、監看、提示詞 │◄────►│ src/renderer/style.css           │
 │ src/rules.js     CLAUDE.md 的 Keel 規則         │      │ 只能呼叫 window.keel.*           │
+│ src/linked.js    關聯資料夾（settings.local）    │      │                                  │
 └──────────────────────────────────────────────────┘      └──────────────────────────────────┘
                         ▲ src/preload.js：contextBridge 只開放 window.keel 這組 API
 ```
@@ -258,7 +286,8 @@ updated: 2026-12-17
 | `src/projects.js` | `ProjectStore`：合併 `~/.claude/projects` 掃描結果（讀每個資料夾最新 jsonl 前 256 KB 的 `cwd`，只留有 `CLAUDE.md` 的）與手動加入的專案 |
 | `src/tasks.js` | `parseTask`（frontmatter、目標、現況與結論、session 標題與紀錄）、`createTask`／`setGoal`／`setStatus`／`deleteTask`／`appendSession`、`writeIndex`、`watchTasks`、`taskPrompt`／`commitPrompt`／`endPrompt` |
 | `src/rules.js` | `rulesStatus`（`missing-file`／`missing`／`outdated`／`ok`）、`applyRules`（保留 CRLF、只改標記之間） |
-| `src/renderer/renderer.js` | Project Panel、Sidebar、分頁、Project View、session 建立與關閉、Composer、Splitter |
+| `src/linked.js` | 讀寫 `.claude/settings.local.json` 的 `additionalDirectories`（其他設定原樣保留、JSON 壞掉不覆寫）、`folderInfo`、`gitState`（`no-git`／`ignored`／`tracked`／`untracked`）、`ignoreSettings` |
+| `src/renderer/renderer.js` | Project Panel、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖）、session 建立與關閉、Composer、Splitter |
 
 ### IPC 一覽
 
@@ -270,6 +299,8 @@ updated: 2026-12-17
 | `tasks:open` | 畫面 → 主程序 | 用 VS Code 開進度檔 |
 | `tasks:prompt` | 畫面 → 主程序 | 取得 `Commit & Push`／`End Session` 指令文字 |
 | `rules:status` / `apply` / `skip` | 畫面 → 主程序 | Keel 規則 |
+| `linked:list` / `pick` / `info` | 畫面 → 主程序 | 關聯資料夾清單、選資料夾視窗、資料夾是否存在與有無 `CLAUDE.md` |
+| `linked:save` / `setLoad` / `remove` / `ignore` | 畫面 → 主程序 | 寫入關聯資料夾，回傳 `{ ok, error }`；`settings.local.json` 未被 git 排除時回傳 `needIgnore`，畫面問過使用者再呼叫 `linked:ignore` |
 | `session:start` / `session:kill` | 畫面 → 主程序 | 建立／結束 pty |
 | `pty:input` / `pty:resize` | 畫面 → 主程序（單向） | 鍵盤輸入、視窗大小 |
 | `pty:data` / `pty:exit` | 主程序 → 畫面 | terminal 輸出、`claude` 結束 |
@@ -285,6 +316,8 @@ updated: 2026-12-17
 | Task 底下的新 session | Keel 先產生 UUID 並寫入進度檔的 session 標題，再執行 `claude --session-id <UUID> --name <Task> --append-system-prompt <進度檔規則> "<請先讀進度檔並說明現況>"` |
 | 未歸類 session | `claude --session-id <UUID> --append-system-prompt <未歸類規則>` |
 | `Resume` | `claude --resume <UUID>`；屬於 Task 時再加一次 `--append-system-prompt <進度檔規則>`，讓規則改版前開的 session 也拿到新規則 |
+
+有勾載入 `CLAUDE.md` 的關聯資料夾時，參數最前面再加上每個資料夾的 `--add-dir <路徑>`（`--add-dir` 可接多個值，放最前面才不會吃掉最後的初始 prompt），並只為這個 session 設 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`。
 
 直接執行 `claude.exe`（不經 PowerShell），所以 `claude` 結束時分頁就標成已結束。
 
@@ -323,6 +356,7 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
 - **測試**：`npm test`（Node 內建的 `node:test`，不需額外套件）。
   - `test/tasks.test.js`：進度檔讀寫、名稱檢查、session 標題與紀錄解析、狀態、Delete、`_index.md` 與 `.gitignore`、監看、各種提示詞。
   - `test/rules.test.js`：Keel 規則的加入、更新、保留 CRLF 與原內容。
+  - `test/linked.test.js`：`settings.local.json` 的加入／改路徑／移除（保留其他設定、路徑大小寫與斜線視為相同、JSON 壞掉不覆寫）、`gitState` 與 `.gitignore`（需要 git）。
   - 每個測試都在自己的暫存資料夾操作，不碰真實專案。
   - 介面（`renderer.js`）目前沒有自動化測試；MVP 期間是用暫存 userData＋示範專案自動操作 Electron 並截圖人工檢查，那些腳本沒有進版控。
 - 版本號與發版流程：見 [`../CLAUDE.md`](../CLAUDE.md) 的「發版」。`Version` 選單讀 `package.json`，與 git tag、`CHANGELOG.md` 一致。
@@ -338,4 +372,5 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
 - Session 間傳訊息在 Keel 裡還沒實測；分頁不顯示各 session 的收訊名稱（第二版）。
 - 換電腦後無法 `Resume` 另一台電腦的 session（transcript 只在本機）。
 - `Resume` 時再帶一次 `--append-system-prompt`，新規則是否取代 session 原本記錄的規則，尚未實測。
-- 第二版規劃：`Create Project` 範本、關聯資料夾、搜尋、Claude 建議 Task 名稱、顯示收訊名稱、打包成 `.exe`。
+- 關聯資料夾改了之後，已開的 session 會不會自動讀到 `settings.local.json` 的變更，尚未實測（Keel 一律提示重開）。
+- 第二版規劃：`Create Project` 範本、搜尋、Claude 建議 Task 名稱、顯示收訊名稱、打包成 `.exe`。

@@ -225,7 +225,8 @@ function goalEditor(value, onSave, onCancel) {
 async function renderProjectView() {
   const project = openProjects.get(activeProject);
   const view = $('project-view');
-  const [tasks, rules] = await Promise.all([keel.listTasks(project.path), keel.rulesStatus(project.path)]);
+  const [tasks, rules, links] = await Promise.all([
+    keel.listTasks(project.path), keel.rulesStatus(project.path), keel.listLinked(project.path)]);
   if (activeTab.get(activeProject) !== TASKS_TAB || openProjects.get(activeProject) !== project) return;
   const rerender = () => renderProjectView();
 
@@ -361,6 +362,7 @@ async function renderProjectView() {
   });
 
   view.replaceChildren(...[
+    linkedSection(project, links, rerender),
     el('div', { className: 'pv-header' },
       el('h2', { textContent: 'Tasks' }),
       el('span', { className: 'spacer' }),
@@ -426,6 +428,237 @@ async function removeTask(project, t) {
   if (!r.ok) return alert(r.error);
   expanded.delete(`${project.path}|${t.name}`);
   renderProjectView();
+}
+
+// ---------------- Project View（關聯資料夾） ----------------
+
+const linkedClosed = new Set(); // 收合了關聯資料夾區塊的專案路徑
+let linkedForm = null; // 開著的表單：{ project, oldPath?, path, description, loadClaudeMd, hasClaudeMd }
+
+const baseName = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
+
+// 變更只對之後開的 session 生效：把這個專案開著的 session 標成要重開
+function markLinkedStale(project) {
+  for (const s of sessionsOf(project.path)) if (!s.ended) s.linkStale = true;
+}
+
+// 會寫 settings.local.json 的操作：它未被 git 追蹤也未排除時，先問使用者要不要加進 .gitignore
+async function writeLinked(project, call) {
+  let r = await call();
+  if (r.needIgnore) {
+    if (!confirm([
+      '.claude/settings.local.json 目前沒有被 git 排除。',
+      '',
+      '關聯資料夾的路徑是本機絕對路徑，不應 commit 出去。',
+      '要把它加進專案的 .gitignore 嗎？（取消就不寫入）',
+    ].join('\n'))) return false;
+    const g = await keel.ignoreLocalSettings(project.path);
+    if (!g.ok) { alert(g.error); return false; }
+    r = await call();
+  }
+  if (!r.ok) { alert(r.error); return false; }
+  return true;
+}
+
+async function addLinkedFolder(project) {
+  const picked = await keel.pickLinked();
+  if (!picked) return;
+  linkedClosed.delete(project.path);
+  linkedForm = { project, path: picked.path, description: '', loadClaudeMd: false, hasClaudeMd: picked.hasClaudeMd };
+  renderProjectView();
+}
+
+async function removeLinkedFolder(project, f) {
+  if (!confirm([
+    `移除關聯資料夾「${baseName(f.path)}」？`,
+    '',
+    f.path,
+    '',
+    '只移除關聯（從 .claude/settings.local.json 刪掉這個路徑），不會刪除資料夾本身。',
+    '描述會一起刪掉。',
+  ].join('\n'))) return;
+  if (await writeLinked(project, () => keel.removeLinked(project.path, f.path))) markLinkedStale(project);
+  renderProjectView();
+}
+
+// Add／Edit 表單：路徑可改、描述；Add 時多一個載入 CLAUDE.md 的勾選框（Edit 時直接在清單上勾）
+function linkedFormView(rerender) {
+  const form = linkedForm;
+  const editing = !!form.oldPath;
+  const pathInput = el('input', { className: 'task-input', value: form.path });
+  const descInput = el('input', { className: 'task-input', value: form.description,
+    placeholder: '這個資料夾的用途，例如：參考電路與 BOM' });
+  const load = el('input', { type: 'checkbox', checked: form.loadClaudeMd && form.hasClaudeMd, disabled: !form.hasClaudeMd });
+  pathInput.addEventListener('input', () => { form.path = pathInput.value; });
+  pathInput.addEventListener('change', async () => {
+    form.hasClaudeMd = (await keel.linkedInfo(pathInput.value.trim())).hasClaudeMd;
+    load.disabled = !form.hasClaudeMd;
+    if (!form.hasClaudeMd) load.checked = false;
+  });
+  descInput.addEventListener('input', () => { form.description = descInput.value; });
+  load.addEventListener('change', () => { form.loadClaudeMd = load.checked; });
+
+  const cancel = () => { linkedForm = null; rerender(); };
+  const save = async () => {
+    const item = { path: pathInput.value, description: descInput.value.trim() };
+    if (editing) item.oldPath = form.oldPath;
+    else item.loadClaudeMd = load.checked;
+    const pathChanged = !editing || pathInput.value.trim() !== form.oldPath;
+    if (!await writeLinked(form.project, () => keel.saveLinked(form.project.path, item))) return;
+    if (pathChanged) markLinkedStale(form.project);
+    linkedForm = null;
+    rerender();
+  };
+  for (const i of [pathInput, descInput]) {
+    i.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); save(); }
+      if (e.key === 'Escape') cancel();
+    });
+  }
+  setTimeout(() => descInput.focus());
+  return el('div', { className: 'task-form' },
+    el('label', { textContent: '路徑' }), pathInput,
+    el('label', { textContent: '描述' }), descInput,
+    editing ? null : el('label', { className: 'lf-check', title: form.hasClaudeMd ? '' : '這個資料夾沒有 CLAUDE.md' },
+      load, el('span', { textContent: '載入這個資料夾的 CLAUDE.md（只有 Keel 開的 session 會載入）' })),
+    el('div', { className: 'task-form-actions' },
+      el('span', { className: 'muted', textContent: 'Enter 確定、Esc 取消' }),
+      el('span', { className: 'spacer' }),
+      button('Cancel', cancel),
+      button(editing ? 'Save' : 'Add', save, { className: 'primary' })));
+}
+
+function linkedSection(project, links, rerender) {
+  const open = !linkedClosed.has(project.path);
+  const folders = links.folders;
+  const head = el('div', { className: 'pv-header lf-header' },
+    el('span', { className: 'task-caret', textContent: open ? '▾' : '▸' }),
+    el('h2', { textContent: `Linked Folders（${folders.length}）` }),
+    el('span', { className: 'spacer' }),
+    button('Add Linked Folder', () => addLinkedFolder(project)));
+  head.addEventListener('click', () => {
+    if (open) linkedClosed.add(project.path);
+    else linkedClosed.delete(project.path);
+    rerender();
+  });
+  if (!open) return el('section', { className: 'linked' }, head);
+
+  const stale = sessionsOf(project.path).filter((s) => s.linkStale && !s.ended).length;
+  const rows = folders.map((f) => {
+    const load = el('input', { type: 'checkbox', checked: f.loadClaudeMd && f.hasClaudeMd, disabled: !f.hasClaudeMd });
+    load.addEventListener('change', async () => {
+      const r = await keel.setLinkedLoad(project.path, f.path, load.checked);
+      if (!r.ok) alert(r.error);
+      else markLinkedStale(project);
+      rerender();
+    });
+    const more = button('⋯', (e) => popupMenu(e.currentTarget, [
+      { label: 'Edit', onClick: () => {
+        linkedForm = { project, oldPath: f.path, path: f.path, description: f.description, hasClaudeMd: f.hasClaudeMd };
+        rerender();
+      } },
+      { label: 'Remove', danger: true, onClick: () => removeLinkedFolder(project, f) },
+    ]), { className: 'task-more', title: '更多' });
+    const row = el('div', { className: 'lf-row' },
+      el('span', { className: 'lf-name', textContent: baseName(f.path), title: f.path }),
+      f.exists ? null : el('span', { className: 'badge warn', textContent: '資料夾不存在' }),
+      el('span', { className: 'lf-path', textContent: f.path, title: f.path }),
+      el('span', { className: `lf-desc${f.description ? '' : ' muted'}`, textContent: f.description || '（沒有描述）', title: f.description }),
+      el('label', { className: 'lf-check', title: f.hasClaudeMd ? '勾選後，Keel 開的 session 會載入這個資料夾的 CLAUDE.md' : '這個資料夾沒有 CLAUDE.md' },
+        load, el('span', { textContent: 'CLAUDE.md' })),
+      more);
+    row.dataset.path = f.path;
+    return row;
+  });
+  const rowOf = (p) => rows.find((r) => r.dataset.path === p);
+
+  return el('section', { className: 'linked' }, head,
+    links.error ? el('div', { className: 'lf-notice', textContent: links.error }) : null,
+    stale ? el('div', { className: 'lf-notice', textContent: `關聯資料夾的變更只對之後開的 session 生效；已開著的 ${stale} 個 session 要重開才會套用。` }) : null,
+    folders.length ? folderGraph(project, folders, (p) => {
+      const row = rowOf(p);
+      if (!row) return;
+      row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      row.classList.remove('flash');
+      void row.offsetWidth; // 重新觸發動畫
+      row.classList.add('flash');
+    }) : null,
+    linkedForm && linkedForm.project.path === project.path ? linkedFormView(rerender) : null,
+    folders.length ? el('div', { className: 'lf-list' }, ...rows)
+      : linkedForm ? null : el('div', { className: 'empty lf-empty', textContent: '還沒有關聯資料夾。按 Add Linked Folder 加入專案會用到的其他資料夾。' }));
+}
+
+// 資料夾圖：主資料夾在中間、關聯資料夾圍繞，線上標描述；只用來看關係，點節點捲到清單那一列
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+// 估計文字寬度（px）：全形字約 12px、半形約 6.5px；超過 max 就截短加 …
+const charW = (c) => (c.charCodeAt(0) > 0xff ? 12 : 6.5);
+const textW = (s) => [...s].reduce((w, c) => w + charW(c), 0);
+function clip(s, max) {
+  if (textW(s) <= max) return s;
+  let out = '';
+  for (const c of s) {
+    if (textW(out + c) > max - 12) break;
+    out += c;
+  }
+  return `${out}…`;
+}
+
+function folderGraph(project, folders, onNodeClick) {
+  const n = folders.length;
+  const W = 680;
+  const H = n <= 2 ? 120 : 300;
+  const cx = W / 2;
+  const cy = H / 2;
+  const rx = 240;
+  const ry = H / 2 - 28;
+  // 1～2 個放左右兩側；3 個以上從正上方順時針排一圈
+  const angle = (i) => (n === 1 ? 0 : n === 2 ? i * Math.PI : -Math.PI / 2 + (2 * Math.PI * i) / n);
+
+  const node = (x, y, label, cls, tip) => {
+    const w = textW(label) + 22;
+    return svg('g', { class: `lf-node ${cls}`, transform: `translate(${x},${y})` },
+      svg('title', {}, tip),
+      svg('rect', { x: -w / 2, y: -14, width: w, height: 28, rx: 6 }),
+      svg('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, label));
+  };
+
+  const edges = [];
+  const nodes = [];
+  folders.forEach((f, i) => {
+    const x = cx + rx * Math.cos(angle(i));
+    const y = cy + ry * Math.sin(angle(i));
+    const missing = f.exists ? '' : ' missing';
+    edges.push(svg('line', { class: `lf-edge${missing}`, x1: cx, y1: cy, x2: x, y2: y }));
+    if (f.description) {
+      const label = clip(f.description, 150);
+      const mx = (cx + x) / 2;
+      const my = (cy + y) / 2;
+      const w = textW(label) + 8;
+      edges.push(svg('g', { class: 'lf-label', transform: `translate(${mx},${my})` },
+        svg('title', {}, f.description),
+        svg('rect', { x: -w / 2, y: -9, width: w, height: 18, rx: 3 }),
+        svg('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, label)));
+    }
+    const name = clip(baseName(f.path), 140) + (f.loadClaudeMd && f.hasClaudeMd ? ' ★' : '');
+    const g = node(x, y, name, `linked${missing}`,
+      `${f.path}${f.description ? `\n${f.description}` : ''}${f.exists ? '' : '\n（資料夾不存在）'}`);
+    g.addEventListener('click', () => onNodeClick(f.path));
+    nodes.push(g);
+  });
+
+  return el('div', { className: 'lf-graph' },
+    svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${project.name} 的關聯資料夾圖` },
+      ...edges,
+      node(cx, cy, clip(project.name, 160), 'center', project.path),
+      ...nodes),
+    el('div', { className: 'lf-legend muted', textContent: '★ 載入 CLAUDE.md　虛線：資料夾不存在　點資料夾跳到下方清單' }));
 }
 
 // ---------------- Sessions ----------------

@@ -85,7 +85,12 @@
   - **甘特圖自己用 SVG 畫**。理由：時間軸上可點擊的小報告標記只有商業版套件現成支援（dhtmlx-gantt 的 `addTaskLayer` 屬 PRO，見 [editions comparison](https://docs.dhtmlx.com/gantt/guides/editions-comparison/)）；我們的甘特圖唯讀、兩層、以天為單位，自己畫可控且不加依賴。排除：frappe-gantt（無階層、里程碑）、vis-timeline（無依賴箭頭）、Google Charts（無法離線）、apexcharts（授權複雜）、Bryntum（商業授權）。
   - **YAML 用 [`yaml`](https://github.com/eemeli/yaml)**（ISC）：寫回時保留註解與空行；`js-yaml` 不支援（[#624](https://github.com/nodeca/js-yaml/issues/624)）。
   - **國定假日**：內建 2017–2027 資料（來源：行政院人事行政總處「政府行政機關辦公日曆表」，[data.gov.tw/dataset/14718](https://data.gov.tw/dataset/14718)，[政府資料開放授權條款](https://data.gov.tw/license)，須標示出處）；`Refresh` 從 [ruyut/TaiwanCalendar](https://github.com/ruyut/TaiwanCalendar) 的固定網址更新，失敗時用內建資料；可手動新增／覆寫單日；沒資料的年份只標週末。存成 `holidays/<國家>/<年>.json`，目前只做台灣。待驗證：官方「是否放假」欄位是否已含週末與補班。
-- 2026-12-18：**關聯資料夾先於 Schedule 實作**。路徑寫進專案 `.claude/settings.local.json` 的 `permissions.additionalDirectories`（本機、不進 git，直接開 `claude` 也生效；待實測），描述與「是否載入其 `CLAUDE.md`」存 Keel 設定檔，載入與否每個各自勾選、預設不載入（`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`）。Project View 顯示資料夾圖（主資料夾在中間、關聯資料夾圍繞、線上標描述）。考慮過：只存 Keel 設定檔（直接開 `claude` 不會帶入）、存進 repo（絕對路徑違反開源規則）。
+- 2026-12-18：**關聯資料夾先於 Schedule 實作**。路徑寫進專案 `.claude/settings.local.json` 的 `permissions.additionalDirectories`（本機、不進 git，直接開 `claude` 也生效），描述與「是否載入其 `CLAUDE.md`」存 Keel 設定檔，載入與否每個各自勾選、預設不載入（`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`）。Project View 顯示資料夾圖（主資料夾在中間、關聯資料夾圍繞、線上標描述）。考慮過：只存 Keel 設定檔（直接開 `claude` 不會帶入）、存進 repo（絕對路徑違反開源規則）。
+- 2026-12-18：**關聯資料夾實測**（Claude Code 2.1.302，Windows，`claude -p --permission-mode default`）：
+  - `settings.local.json` 的 `additionalDirectories` 可用絕對路徑，`C:\\...`（JSON 跳脫的反斜線）與 `C:/...` 都生效；沒列進去的資料夾讀取會被拒絕。
+  - `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` 只載入 `--add-dir` 帶入資料夾的 `CLAUDE.md`，settings 的 `additionalDirectories` 不受影響；沒設這個變數時，`--add-dir` 也不載入。設計可照原案實作。
+  - 載入與否是看模型能否說出 `CLAUDE.md` 裡的測試字串判斷的，對照組結果一致，但不是直接檢查 context。
+- 2026-12-18：**關聯資料夾介面**：放在 Task 清單上方、可收合；資料夾圖與清單都顯示，操作集中在清單（圖只用來看關係）；先選資料夾再填描述；`Edit` 可改描述和路徑；`Remove` 要確認；settings 裡原有的 `additionalDirectories` 照樣列出（路徑以 settings 為準）；變更只對新 session 生效並提示。細節見詞彙表「關聯資料夾的介面」。考慮過：只有圖、點節點操作（路徑和勾選狀態不好讀）；只管 Keel 加的路徑（要另外記來源，兩邊容易不一致）。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

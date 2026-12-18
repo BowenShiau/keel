@@ -11,7 +11,8 @@ const norm = (p) => path.resolve(p).toLowerCase();
 class ProjectStore {
   constructor(file) {
     this.file = file; // <userData>/projects.json
-    this.data = { added: [], hidden: [], noRules: [] };
+    // linked：關聯資料夾的描述與是否載入 CLAUDE.md，{ 專案路徑: { 資料夾路徑: { description, loadClaudeMd } } }（鍵都是 norm 過的路徑）
+    this.data = { added: [], hidden: [], noRules: [], linked: {} };
     try {
       Object.assign(this.data, JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch { /* 第一次執行，尚無設定檔 */ }
@@ -45,6 +46,20 @@ class ProjectStore {
 
   rulesSkipped(dir) {
     return this.data.noRules.some((p) => norm(p) === norm(dir));
+  }
+
+  linkedMeta(dir, folder) {
+    return this.data.linked[norm(dir)]?.[norm(folder)] || { description: '', loadClaudeMd: false };
+  }
+
+  // meta 為 null → 刪除；rename 時先刪舊路徑再寫新路徑
+  setLinkedMeta(dir, folder, meta) {
+    const k = norm(dir);
+    const map = this.data.linked[k] || (this.data.linked[k] = {});
+    if (meta) map[norm(folder)] = { description: meta.description || '', loadClaudeMd: !!meta.loadClaudeMd };
+    else delete map[norm(folder)];
+    if (!Object.keys(map).length) delete this.data.linked[k];
+    this.save();
   }
 
   list() {
