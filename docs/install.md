@@ -61,6 +61,26 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\Apps\Keel -N
 
 用新版本號重新執行安裝指令即可（例如把網址裡的 `v0.2.0` 換成新版）。安裝前先關掉 Keel。你的資料不會被動到：專案清單存在 `%APPDATA%\keel`，Task 進度檔在你自己的專案資料夾裡。
 
+## 安裝指定版本（不想更新，或退回舊版）
+
+Keel 沒有自動更新，裝好的版本會一直維持原樣，除非你重新執行安裝指令。
+
+- **停在目前的版本**：什麼都不用做。
+- **在新電腦裝某個版本**：把安裝網址裡的版本換成你要的，例如 0.2.0：
+  ```powershell
+  irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
+  ```
+  網址裡有版本號的指令會一直安裝那個版本，以後發新版也不會變。這份說明上方的指令會隨新版更新，想固定版本就自己保留這一行。
+- **退回舊版**：先關掉 Keel，用上面的方式執行舊版的網址；或下載任一版的 `install.ps1` 後指定版本：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File install.ps1 -Ref v0.2.0
+  ```
+- 有哪些版本：見 [CHANGELOG](../CHANGELOG.md)。
+
+注意：
+- **Claude Code 會自己更新**，不跟著 Keel 的版本。Keel 有些功能依賴 Claude Code 目前的行為（例如 Session 狀態是讀 terminal 標題判斷的），停在舊版 Keel 時，Claude Code 改版可能讓這類功能失效，要更新 Keel 才會修好。
+- **退回舊版前**：新版若改過進度檔或設定檔格式，會寫在 CHANGELOG；退版前先看一下。
+
 ## 移除
 
 1. 關掉 Keel。
