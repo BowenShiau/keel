@@ -2,17 +2,20 @@
 
 Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳本會幫你下載、安裝並建立捷徑，**不需要 Git，也不需要 GitHub 帳號**。
 
-> 只在 Windows 11 驗證過。
+> 只在 Windows 11 驗證過。這份說明以 `main` 上的版本為準；安裝指令固定安裝目前的發行版本（0.2.0）。
 
 ## 1. 先準備
 
 | 程式 | 用途 | 安裝方式 |
 |---|---|---|
 | Node.js（LTS） | 執行 Keel | `winget install --id OpenJS.NodeJS.LTS -e` |
-| Claude Code | Keel 的每個 session 都是在跑 `claude` | `winget install --id Anthropic.ClaudeCode -e`，裝好後執行一次 `claude` 登入（需要 Claude 的訂閱或 API 帳號） |
+| Claude Code | Keel 的每個 session 都是在跑 `claude` | `winget install --id Anthropic.ClaudeCode -e` |
 | VS Code（選用） | 只有 `Open File` 按鈕會用到 | [code.visualstudio.com](https://code.visualstudio.com/) |
 
-裝完 Node.js 後要**開一個新的 PowerShell 視窗**，才找得到 `node`。
+裝完後：
+1. 關掉 PowerShell，**開一個新的 PowerShell 視窗**（才找得到剛裝的 `node`、`claude`）。
+2. 執行 `claude`，照畫面登入（需要 Claude 的訂閱或 API 帳號）。
+3. 登入完輸入 `/exit` 離開。
 
 ## 2. 安裝
 
@@ -37,8 +40,12 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\Apps\Keel -N
 ## 3. 開始用
 
 1. 點桌面的 `Keel` 捷徑。
-2. Project Panel 會列出你用 `claude` 開過、而且有 `CLAUDE.md` 的資料夾；其他資料夾用 `Add Project` 加入。
-3. 點專案 → `New Task` → `New Session`。第一次在某個資料夾開 session 時，`claude` 會問你是否信任這個資料夾：先點一下 terminal，再用鍵盤選。
+2. Project Panel 會列出你用 `claude` 開過、而且有 `CLAUDE.md` 的資料夾；其他資料夾用 `Add Project` 加入。點專案進去。
+3. 按 `New Task`，填名稱與目標（目標可以留空）。
+4. 在 Task 那一列按 `New Session`，Claude 會在上方的 terminal 啟動，先讀進度檔、說明現況。
+5. 第一次在某個資料夾開 session 時，`claude` 會問你是否信任這個資料夾：先點一下 terminal，再用鍵盤選。
+6. 在下方的 Composer 打字，按 Ctrl+Enter 送出（Enter 是換行）。
+7. 告一段落時按 `End Session`：Claude 會整理進度檔（有用 git 的專案還會 commit、push）；看完它的回報，再按 `Close Session` 關閉。
 
 完整操作見 [`guide.md`](guide.md)。
 
