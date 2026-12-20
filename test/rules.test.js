@@ -62,6 +62,13 @@ test('規則內容：先讀 _index、目標不自行修改、session 標題格�
   assert.ok(r.RULES_BLOCK.includes('· session <UUID> · <一句話說明'));
 });
 
+test('規則內容：待辦檔格式（type: todo、狀態代碼、處理紀錄）', () => {
+  assert.ok(r.RULES_BLOCK.includes('`todos/<建立日期>-<標題>.md`'));
+  assert.ok(r.RULES_BLOCK.includes('`type: todo`'));
+  assert.ok(r.RULES_BLOCK.includes('open / waiting / done / cancelled'));
+  assert.ok(r.RULES_BLOCK.includes('`## 處理紀錄`（每行 `- YYYY-MM-DD：內容`'));
+});
+
 test('規則版本：開始標記帶目前版本號；沒有版本號的舊規則（0.2.0 以前）算舊版', (ctx) => {
   assert.ok(r.RULES_BLOCK.startsWith(`<!-- keel:start v${r.RULES_VERSION}（`));
   const v1 = '<!-- keel:start（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->\n## 舊規則\n<!-- keel:end -->';

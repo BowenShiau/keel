@@ -245,7 +245,7 @@ updated: 2026-12-18
 ## 細節
 ```
 
-## Todo（待辦，規劃中）
+## Todo（待辦）
 
 不需要排時程的零散工作（聯絡廠商、送請購單、檢查測試異常…）。
 
@@ -282,6 +282,7 @@ updated: 2026-12-18
 - **`New Todo` 表單**：標題、專案（預設統一 Todo 專案，或 Project Panel 的專案）＋ Task、類型、份量、期限（`Date`／`Report when done`／`When asked`／`No due date`）、交辦人、標籤（逗號分隔）、連結（一行一個）、說明。`Edit` 用同一張表單，**專案建立後不能改**（要搬檔案，之後需要再做）。
 - **一句話建立**（`Fill with Claude`，2026-12-20 實作）：`New Todo` 表單最上方的「一句話」輸入框，Enter 或按鈕後由 Claude 填標題、交辦人、期限、份量、類型（只能選 Settings 的清單）、標籤（優先沿用既有標籤）；原句放進說明（說明是空的才放），專案／Task 不動（預設統一 Todo 專案，使用者自己選）。只是填表，使用者確認後按 `Create` 才寫入；不用這個功能也可以全部手動填。
   - 呼叫方式：Keel 在背景跑使用者本機的 `claude -p`（`--json-schema`、`--tools ""`、`--no-session-persistence`、`--setting-sources ""`、`--model haiku`），**只用使用者自己的訂閱登入**：呼叫時移除 `ANTHROPIC_API_KEY`，不走 API 計費。每次約 5 秒，算進訂閱額度。prompt 與結果檢查在 `src/todos.js`（`parsePrompt`、`parseSchema`、`normalizeParsed`），呼叫在 `src/main.js` 的 `todos:parse`。
+- **Keel 規則裡的待辦格式**（2026-12-20，規則 v3）：`src/rules.js` 的規則多一段「## Keel：待辦（Todo）」，寫明待辦檔的位置、frontmatter 欄位與代碼、處理紀錄格式、狀態怎麼改，以及不屬於這個專案的待辦先問使用者。讓直接開 `claude` 或一般 session 也照格式讀寫待辦（從待辦按鈕開的 session 另有初始 prompt）。既有專案要按一次 `Update CLAUDE.md`。
 - **分組**（只列進行中、等回覆）：逾期（`Overdue`）、今天（`Today`）、7 天內（`Next 7 Days`，明天到第 7 天，不看星期幾）、之後（`Later`）、做完回報、被問到再做、沒期限。統計列的「7 天內到期」（`Due in 7 Days`）＝今天＋7 天內。2026-12-20 由「本週（到週日）」改為 7 天內：週日時本週只剩當天，明天到期的不算，不直覺。
 - **提醒**：打開 Keel 時 Project Panel 上方顯示「期限提醒」（`Reminders`），合併 Todo 與 Schedule（Task／subtask 結束日、milestone）的逾期與 3 天內到期項目（天數可設定）。2026-12-20 先做 Todo 部分：只列進行中、等回覆且期限是日期的待辦（做完回報、被問到再做不列），最多 8 列，其餘顯示「+N more」；每次回到 Project Panel 或按 `Refresh` 重新讀取。
 - **Session**：屬於 Task → `Open Session` 在該 Task 開 session；沒有 Task → `New Session`（未歸類 session）或 `Make Task`（升級成 Task）；已結束的待辦沒有 session 按鈕。統一 Todo 專案裡的待辦也有按鈕，session 與 Task 開在 Todo 專案（2026-12-20 修正：原本寫「不屬於專案的提醒型待辦沒有 session 按鈕」，使用者說明 Todo 專案同時放不需要 session 的提醒類〔採購、申請料號…〕與需要 session 但不屬於既有專案的，提醒類不按即可，不另外區分）。2026-12-20 實作：
