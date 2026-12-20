@@ -12,6 +12,7 @@ const tasks = require('./tasks');
 const rules = require('./rules');
 const linked = require('./linked');
 const { SettingsStore, prepareTodoProject } = require('./settings');
+const todos = require('./todos');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
 function findClaude() {
@@ -102,6 +103,131 @@ ipcMain.handle('settings:pickTodoProject', async () => {
   } catch (err) {
     return { ok: false, error: err.message };
   }
+});
+
+// ---- Todo：Project Panel 的專案 ＋ 統一 Todo 專案的 todos/ ----
+const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+function collectTodos() {
+  const view = settingsView();
+  const todoProject = view.todoProjectOk ? view.todo.project : '';
+  const projects = store.list().filter((p) => p.exists).map((p) => ({
+    path: p.path, name: p.name, tasks: p.tasks.map((t) => t.name), isTodoProject: !!todoProject && sameDir(p.path, todoProject),
+  }));
+  // 統一 Todo 專案不在 Project Panel 清單時也補進來（session 按鈕要知道它有哪些 Task）
+  if (todoProject && !projects.some((p) => p.isTodoProject)) {
+    projects.push({ path: todoProject, name: path.basename(todoProject), tasks: tasks.readTasks(todoProject).map((t) => t.name), isTodoProject: true });
+  }
+  const dirs = projects.map((p) => p.path);
+  // 每筆補上專案名稱、是否在統一 Todo 專案、附件資料夾是否存在
+  const all = todos.readAllTodos(dirs).map((t) => ({
+    ...t,
+    projectName: path.basename(t.projectDir),
+    inTodoProject: !!todoProject && sameDir(t.projectDir, todoProject),
+    hasAttachments: fs.existsSync(path.join(todos.todosDir(t.projectDir), t.name)),
+  }));
+  return { view, todoProject, projects, all };
+}
+
+// Project Panel 的期限提醒：逾期與 remindDays 天內到期（Schedule 完成後併入）
+ipcMain.handle('todos:reminders', () => {
+  const { view, all } = collectTodos();
+  return { days: view.remindDays, items: todos.reminders(all, new Date(), view.remindDays) };
+});
+
+// 一句話建立：背景跑一次 claude -p，把一句話拆成待辦欄位（D13，查證與實測見 tasks/Todo.md）
+// - 只用使用者自己的訂閱登入：移除 ANTHROPIC_API_KEY（-p 模式下它優先於訂閱登入，會改成 API 計費）
+// - --setting-sources ""：不載入使用者的 CLAUDE.md 與設定（實測不加會帶入全域 CLAUDE.md）
+// - --tools ""、--no-session-persistence：純文字任務、不留 session；--json-schema 的結果在 structured_output
+ipcMain.handle('todos:parse', (_e, sentence) => {
+  const text = String(sentence || '').trim();
+  if (!text) return { ok: false, error: '請先輸入一句話' };
+  const { view, all } = collectTodos();
+  const categories = view.todo.categories;
+  const tags = [...new Set(all.flatMap((t) => t.tags))];
+  const args = [
+    '-p', '--output-format', 'json',
+    '--json-schema', JSON.stringify(todos.parseSchema(categories)),
+    '--tools', '', '--no-session-persistence', '--setting-sources', '',
+    '--model', 'haiku',
+    '--system-prompt', todos.parsePrompt({ tags }),
+    text,
+  ];
+  const env = { ...process.env };
+  delete env.ANTHROPIC_API_KEY;
+  return new Promise((resolve) => {
+    let out = '';
+    let err = '';
+    const child = spawn(CLAUDE, args, { cwd: os.tmpdir(), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const timer = setTimeout(() => { child.kill(); resolve({ ok: false, error: 'Claude 超過 90 秒沒有回應，請再試一次。' }); }, 90000);
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, error: `無法執行 claude：${e.message}` }); });
+    child.on('close', () => {
+      clearTimeout(timer);
+      let r;
+      try { r = JSON.parse(out); } catch {
+        return resolve({ ok: false, error: (err || out || 'claude 沒有輸出').trim().slice(0, 500) });
+      }
+      // 未登入等錯誤也會以 result 文字回來，is_error 為 true
+      if (r.is_error || !r.structured_output) return resolve({ ok: false, error: String(r.result || 'Claude 沒有產生欄位，請再試一次或手動填寫。').slice(0, 500) });
+      resolve({ ok: true, fields: todos.normalizeParsed(r.structured_output, categories) });
+    });
+  });
+});
+
+// Project View 的 Todo 區塊：這個專案進行中、等回覆的待辦（依期限排序）＋ 已結束的數量
+ipcMain.handle('todos:project', (_e, dir) => {
+  const view = settingsView();
+  const inTodoProject = view.todoProjectOk && sameDir(dir, view.todo.project);
+  const list = todos.readTodos(dir).map((t) => ({ ...t, projectName: path.basename(dir), inTodoProject }));
+  const groups = todos.groupByDue(list);
+  return {
+    active: todos.GROUPS.flatMap((g) => groups[g].map((t) => ({ ...t, group: g }))),
+    doneCount: todos.doneTodos(list).length,
+    inTodoProject,
+  };
+});
+
+ipcMain.handle('todos:list', () => {
+  const { view, todoProject, projects, all } = collectTodos();
+  const groups = todos.groupByDue(all);
+  return {
+    active: todos.GROUPS.flatMap((g) => groups[g].map((t) => ({ ...t, group: g }))),
+    done: todos.doneTodos(all),
+    summary: todos.summarize(all),
+    projects,
+    todoProject,
+    todoProjectOk: view.todoProjectOk,
+    categories: view.todo.categories,
+  };
+});
+ipcMain.handle('todos:create', (_e, dir, fields) => {
+  try {
+    return { ok: true, name: todos.createTodo(dir, fields) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle('todos:update', (_e, dir, name, fields) => attempt(() => todos.updateTodo(dir, name, fields)));
+ipcMain.handle('todos:addLog', (_e, dir, name, entry) => attempt(() => todos.addLog(dir, name, entry)));
+ipcMain.handle('todos:open', (_e, dir, name) => openInVSCode(path.join(todos.todosDir(dir), `${name}.md`)));
+// 附件資料夾 todos/<待辦名稱>/：還沒有就建立再開
+ipcMain.handle('todos:attachments', (_e, dir, name) => {
+  if (path.basename(name) !== name) return { ok: false, error: `不合法的名稱：${name}` };
+  const folder = path.join(todos.todosDir(dir), name);
+  fs.mkdirSync(folder, { recursive: true });
+  return shell.openPath(folder).then((error) => (error ? { ok: false, error } : { ok: true }));
+});
+// 連結：網址用瀏覽器開，其他當本機路徑用系統預設程式開
+ipcMain.handle('todos:openLink', async (_e, target) => {
+  const link = String(target || '').trim();
+  if (/^https?:\/\//i.test(link)) {
+    await shell.openExternal(link);
+    return { ok: true };
+  }
+  if (!fs.existsSync(link)) return { ok: false, error: `找不到：${link}` };
+  const error = await shell.openPath(link);
+  return error ? { ok: false, error } : { ok: true };
 });
 
 // ---- Task ----
@@ -215,6 +341,8 @@ function claudeArgs(cwd, mode) {
     return { args, sessionId: mode.resume };
   }
   const sessionId = randomUUID();
+  // mode.todo：從待辦開的 session，初始 prompt 多帶「要處理哪筆待辦」
+  const todo = mode.todo && path.basename(mode.todo) === mode.todo ? mode.todo : '';
   if (mode.task) {
     tasks.appendSession(cwd, mode.task, sessionId);
     return {
@@ -223,11 +351,14 @@ function claudeArgs(cwd, mode) {
         '--session-id', sessionId,
         '--name', mode.task,
         '--append-system-prompt', tasks.taskPrompt(mode.task, sessionId),
-        `請先讀 tasks/${mode.task}.md，用三行以內說明目標、目前現況與下一步；目標是空的就請我說明這個 Task 要做什麼。`,
+        todo ? `請先讀 tasks/${mode.task}.md。${todos.sessionPrompt(todo)}`
+          : `請先讀 tasks/${mode.task}.md，用三行以內說明目標、目前現況與下一步；目標是空的就請我說明這個 Task 要做什麼。`,
       ],
     };
   }
-  return { sessionId, args: ['--session-id', sessionId, '--append-system-prompt', tasks.UNASSIGNED_PROMPT] };
+  const args = ['--session-id', sessionId, '--append-system-prompt', tasks.UNASSIGNED_PROMPT];
+  if (todo) args.push(todos.sessionPrompt(todo));
+  return { sessionId, args };
 }
 
 // 勾了載入 CLAUDE.md 的關聯資料夾：另外用 --add-dir 帶入，並只為這個 session 設環境變數，

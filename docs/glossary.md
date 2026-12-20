@@ -37,7 +37,7 @@ Project Panel（專案面板）
 | 新 session | New Session | `New Session` | 在某個 Task 下開新 session；Keel 自動叫 Claude 先讀該 Task 的進度檔 | create session |
 | 接續 session | Resume Session | `Resume` | 回到某個舊 session 帶著完整對話繼續（`claude --resume <id>`） | open session |
 | 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、各 Session 狀態的數量）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
-| 專案畫面 | Project View | — | 打開專案後的畫面：Task 清單與狀態、關聯資料夾 | — |
+| 專案畫面 | Project View | — | 打開專案後的畫面：關聯資料夾、這個專案的待辦（Todos 區塊）、Task 清單與狀態 | — |
 | 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
 | 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類則先建議歸到哪個 Task，等使用者確認）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
 | 開啟進度檔 | Open File | `Open File` | 在 Project View 展開 Task 後，用 VS Code 開啟該 Task 的進度檔 | — |
@@ -53,7 +53,9 @@ Project Panel（專案面板）
 | 版本選單 | Version menu | `Version` | 視窗最上方的選單，列出開發者（`Developer`）、版本號（`Version`）與版本日期（`Date`），資料來自 `package.json` 的 `author`、`version`、`versionDate`。發新版時改這三個欄位 | About |
 | 時程 | Schedule | `New Schedule`、`Add to Schedule`（規劃中） | 專案下的一份時程管理，有自己的名稱（例：PD PCBA 開發）；一個專案可同時有多個。內容：甘特圖（parent task＝專案的 Task；subtask＝甘特圖自己的項目，可連結 0 到多個 session）、milestone、會議紀錄、小報告。時間以起點 T（選一個實際日期）的相對日曆天數安排；有 subtask 的 Task 工期＝subtask 的跨度。放在 `schedules/<名稱>/`，見下方「文件架構」 | 專案管理（與 Project 混淆） |
 | 知識庫 | Wiki | `Add to Wiki`、`Pending`、`Wikify`（規劃中） | 對 Keel 管理的文件提問，回答附出處。分原始紀錄與知識條目兩層，見下方「文件架構」 | — |
-| 待辦 | Todo | `New Todo`（規劃中） | 不需要排時程的零散工作，可屬於專案、專案的 Task，或放在統一的 Todo 專案。見下方「Todo」 | 代辦 |
+| 待辦 | Todo | `Todos`、`New Todo`、`Edit`、`Attachments`、`Open File` | 不需要排時程的零散工作，可屬於專案、專案的 Task，或放在統一的 Todo 專案。見下方「Todo」 | 代辦 |
+| Todo 頁面 | Todo page | `Todos`、`Open`／`Done` 分頁 | 列出所有專案（含統一 Todo 專案）待辦的獨立頁面，從 Project Panel 右上角或 Sidebar 的 `Todos` 進入。見下方「Todo」 | 待辦清單 |
+| 期限提醒 | Reminders | `Reminders`、`Open Todos` | Project Panel 上方的提醒區塊：列出逾期，以及 N 天內到期（`Settings` 的 `General`，預設 3 天）的項目；沒有就不顯示。點一列打開 Todo 頁面並展開該待辦。目前只有 Todo，Schedule 完成後併入 | 通知 |
 | 設定 | Settings | `Settings`、`← Back` | Keel 的設定頁面，**統一一頁、依功能分區塊**（`General`：期限提醒天數；`Todo`：統一 Todo 專案、類型清單；之後加 `Schedule` 等）。從 Project Panel 右上角進入；各功能頁面可放 `Settings` 捷徑，直接捲到自己的區塊（例：Todo 頁面 → `Todo` 區塊）。改了就寫回 `<userData>/settings.json`（沒有 Save 按鈕，不合法的值顯示錯誤並還原）；各功能一律讀這個設定檔，不另存。程式在 `src/settings.js` | 偏好設定、Preferences |
 | 知識條目 | Wiki entry | — | `wiki/` 下一份依主題整理的結論，keel-wiki 格式，`sources` 指回原始紀錄 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
@@ -246,7 +248,7 @@ updated: 2026-12-18
 
 不需要排時程的零散工作（聯絡廠商、送請購單、檢查測試異常…）。
 
-- **存放**：屬於專案（或專案的某個 Task）→ `<專案>/todos/`；臨時雜事 → 統一的 Todo 專案（一個一般的 Keel 專案，有 `CLAUDE.md`，位置由使用者在設定指定），session 在那裡管理、Wiki 也搜得到。Todo 頁面集中列出所有專案的待辦。
+- **存放**：屬於專案（或專案的某個 Task）→ `<專案>/todos/`；不屬於既有專案的 → 統一的 Todo 專案（一個一般的 Keel 專案，有 `CLAUDE.md`，位置由使用者在設定指定），包含不需要 session 的提醒類（採購、申請料號…）與需要 session 但不屬於既有專案的；session 在那裡管理、Wiki 也搜得到。專案／Task 由使用者在表單選，預設統一 Todo 專案；「一句話建立」（D13）不猜專案。Todo 頁面集中列出所有專案的待辦。
 - **頁面**：Todo 頁面是獨立頁面，從 Sidebar／Project Panel 進入，列出所有專案的待辦；Project View 另有該專案的 Todo 區塊。統一 Todo 專案位置、類型清單、提醒天數都讀 `Settings` 的設定檔（2026-12-20 定案）。
 - **統一 Todo 專案的設定**：在 `Settings` 的 `Todo` 區塊選資料夾；資料夾沒有 `CLAUDE.md` 時 Keel 建一份（用途說明 ＋ Keel 規則）並加進 Project Panel，已有就不動。**還沒設定（或資料夾、`CLAUDE.md` 不見了）時，進 Todo 頁面就顯示通知**請使用者建立，設定好就不再顯示。
 - **欄位**：標題、交辦人、建立日期、期限（日期／做完回報／被問到再做）、份量（簡單／普通／麻煩）、類型、專案／Task（選填）、標籤、狀態、處理紀錄、附件資料夾（選用）、連結（外部資料夾、檔案、網址，選用）。
@@ -275,9 +277,17 @@ updated: 2026-12-18
   ```
 
   內文兩段：`## 說明`（一句話建立時的原始描述也放這裡）、`## 處理紀錄`（每行 `- YYYY-MM-DD：內容`，新的在後）。
-- **分組**（只列進行中、等回覆）：逾期、今天、本週（到本週日，週一為一週開始）、之後、做完回報、被問到再做、沒期限。統計列的「本週到期」＝今天＋本週。
-- **提醒**：打開 Keel 時 Project Panel 上方顯示「期限提醒」，合併 Todo 與 Schedule（Task／subtask 結束日、milestone）的逾期與 3 天內到期項目（天數可設定）。
-- **Session**：屬於 Task → `Open Session` 在該 Task 開 session；只屬於專案 → 開未歸類 session 或升級成 Task；不屬於專案的提醒型待辦沒有 session 按鈕。
+- **Todo 頁面**（2026-12-20 實作）：最上方統計（`Open`、`Overdue`、`Due in 7 Days`）→ `Open`／`Done` 分頁 ＋ 搜尋（標題、說明、標籤、交辦人、類型、專案、處理紀錄）＋ 篩選（類型、份量、標籤、交辦人）→ 依期限分組的清單。點一列展開：期限、交辦人、日期、說明、連結（網址用瀏覽器、路徑用系統預設程式開）、處理紀錄（輸入框 Enter 新增）；`Edit`、`Attachments`（附件資料夾不存在時顯示 `Create Attachments Folder`，按了建立再開）、`Open File`（VS Code）。點狀態標籤改狀態。`Done` 分頁列完成與取消的，最近結束的在前。右上角 `Settings` 捷徑捲到 Settings 的 `Todo` 區塊。
+- **`New Todo` 表單**：標題、專案（預設統一 Todo 專案，或 Project Panel 的專案）＋ Task、類型、份量、期限（`Date`／`Report when done`／`When asked`／`No due date`）、交辦人、標籤（逗號分隔）、連結（一行一個）、說明。`Edit` 用同一張表單，**專案建立後不能改**（要搬檔案，之後需要再做）。
+- **一句話建立**（`Fill with Claude`，2026-12-20 實作）：`New Todo` 表單最上方的「一句話」輸入框，Enter 或按鈕後由 Claude 填標題、交辦人、期限、份量、類型（只能選 Settings 的清單）、標籤（優先沿用既有標籤）；原句放進說明（說明是空的才放），專案／Task 不動（預設統一 Todo 專案，使用者自己選）。只是填表，使用者確認後按 `Create` 才寫入；不用這個功能也可以全部手動填。
+  - 呼叫方式：Keel 在背景跑使用者本機的 `claude -p`（`--json-schema`、`--tools ""`、`--no-session-persistence`、`--setting-sources ""`、`--model haiku`），**只用使用者自己的訂閱登入**：呼叫時移除 `ANTHROPIC_API_KEY`，不走 API 計費。每次約 5 秒，算進訂閱額度。prompt 與結果檢查在 `src/todos.js`（`parsePrompt`、`parseSchema`、`normalizeParsed`），呼叫在 `src/main.js` 的 `todos:parse`。
+- **分組**（只列進行中、等回覆）：逾期（`Overdue`）、今天（`Today`）、7 天內（`Next 7 Days`，明天到第 7 天，不看星期幾）、之後（`Later`）、做完回報、被問到再做、沒期限。統計列的「7 天內到期」（`Due in 7 Days`）＝今天＋7 天內。2026-12-20 由「本週（到週日）」改為 7 天內：週日時本週只剩當天，明天到期的不算，不直覺。
+- **提醒**：打開 Keel 時 Project Panel 上方顯示「期限提醒」（`Reminders`），合併 Todo 與 Schedule（Task／subtask 結束日、milestone）的逾期與 3 天內到期項目（天數可設定）。2026-12-20 先做 Todo 部分：只列進行中、等回覆且期限是日期的待辦（做完回報、被問到再做不列），最多 8 列，其餘顯示「+N more」；每次回到 Project Panel 或按 `Refresh` 重新讀取。
+- **Session**：屬於 Task → `Open Session` 在該 Task 開 session；沒有 Task → `New Session`（未歸類 session）或 `Make Task`（升級成 Task）；已結束的待辦沒有 session 按鈕。統一 Todo 專案裡的待辦也有按鈕，session 與 Task 開在 Todo 專案（2026-12-20 修正：原本寫「不屬於專案的提醒型待辦沒有 session 按鈕」，使用者說明 Todo 專案同時放不需要 session 的提醒類〔採購、申請料號…〕與需要 session 但不屬於既有專案的，提醒類不按即可，不另外區分）。2026-12-20 實作：
+  - 從待辦開的 session，初始 prompt 會指出待辦檔（`todos/<名稱>.md`），請 Claude 先說明要做什麼，處理重點以 `- YYYY-MM-DD：內容` 加進「## 處理紀錄」，等回覆改 `waiting`、做完改 `done` 並填 `closed`（文字在 `src/todos.js` 的 `sessionPrompt`）。
+  - `Make Task`：以待辦標題當 Task 名稱（檔名不能用的字元換成空白）、說明當目標，建立後把待辦的 `task` 指向它，再開 session；同名 Task 已存在就直接歸到它底下（都會先確認）。
+  - 按鈕出現在 Project View 的 Todos 區塊與 Todo 頁面展開的待辦。
+- **Project View 的 Todos 區塊**：在關聯資料夾與 Tasks 之間、可收合，列出這個專案進行中與等回覆的待辦（期限、標題、狀態、Task、session 按鈕），標題旁顯示已結束的數量。點一列到 Todo 頁面並展開；`New Todo` 到 Todo 頁面開表單、專案預設為這個專案；`Open Todos` 到 Todo 頁面。
 
 ## 已決定
 - 進度檔放在專案主資料夾的 `tasks/` 底下，檔名用中文 Task 名稱。

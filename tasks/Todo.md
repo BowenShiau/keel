@@ -1,7 +1,7 @@
 ---
 type: task
 status: Active
-summary: 資料層 src/todos.js 與 Settings 頁完成（實際開 Keel 驗證過）；下一步做 Todo 頁面（C7–C10）
+summary: Todo 主要功能完成（含一句話建立）；剩 D15 Keel 規則與收尾
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -9,7 +9,7 @@ updated: 2026-12-20
 
 ## 目標
 
-新增 Todo（待辦）功能：`New Todo` 可手動填表，或用一句話描述由 Claude 拆成欄位；待辦可屬於專案、專案的 Task，或放在統一的 Todo 專案；Todo 頁面集中列出所有待辦，顯示總數、逾期與本週到期，依期限分組，可依類型、份量、標籤、交辦人篩選並搜尋，附件資料夾與連結可一鍵開啟；`Done` 回顧列表；打開 Keel 時在 Project Panel 顯示期限提醒（Schedule 完成後一併納入）。
+新增 Todo（待辦）功能：`New Todo` 可手動填表，或用一句話描述由 Claude 拆成欄位；待辦可屬於專案、專案的 Task，或放在統一的 Todo 專案；Todo 頁面集中列出所有待辦，顯示總數、逾期與 7 天內到期，依期限分組，可依類型、份量、標籤、交辦人篩選並搜尋，附件資料夾與連結可一鍵開啟；`Done` 回顧列表；打開 Keel 時在 Project Panel 顯示期限提醒（Schedule 完成後一併納入）。
 
 ## 現況與結論
 
@@ -22,17 +22,18 @@ updated: 2026-12-20
   - [x] A1 待辦檔格式：`<專案>/todos/<建立日期>-<標題>.md`，frontmatter 見 glossary「Todo」；狀態／份量／期限種類存英文代碼
   - [x] A2–A4 資料層 `src/todos.js`（讀寫、處理紀錄、分組、統計、提醒、Done 列表）＋ `test/todos.test.js`（12 個，全部 36 個通過）
   - [x] B5–B6 `Settings` 頁（`src/settings.js` ＋ IPC ＋ 畫面）；統一 Todo 專案初始化（`prepareTodoProject`）。`test/settings.test.js` 6 個，全部 42 個通過
-  - [ ] C7–C10 Todo 頁面（統計、分組、篩選、搜尋、`Settings` 捷徑、未設定統一 Todo 專案的通知）、`New Todo` 表單、待辦詳細（編輯、處理紀錄、開附件／連結）、`Done` 列表 ← 下一步
-  - [ ] D14 Project Panel 期限提醒（Schedule 完成後併入）
-  - [ ] C11–C12 Project View 的 Todo 區塊、session 按鈕
-  - [ ] D13 一句話建立（呼叫方式先查官方文件再討論）
-  - [ ] D15 `type: todo` 寫進 Keel 規則（`src/rules.js`）
+  - [x] C7–C10 Todo 頁面（統計、分組、篩選、搜尋、`Settings` 捷徑、未設定統一 Todo 專案的通知）、`New Todo`／`Edit` 表單、展開詳細（處理紀錄、開附件／連結、`Open File`）、`Done` 分頁。全部 43 個測試通過
+    - 暫定（可調整）：專案建立後不能改；標籤先手動逗號輸入（D13 再由 Claude 產生）；沒有監看 `todos/`，外部改動要按 `Refresh`。
+  - [x] D14 Project Panel 期限提醒 `Reminders`（Todo 部分；Schedule 完成後併入）：逾期與 N 天內到期，最多 8 列，點一列打開 Todo 頁面並展開
+  - [x] C11–C12 Project View 的 Todos 區塊（可收合，點一列到 Todo 頁面）、session 按鈕（`Open Session`／`New Session`／`Make Task`，從待辦開的 session 初始 prompt 指出待辦檔）
+  - [x] D13 一句話建立：`Fill with Claude`（`claude -p` ＋ Haiku ＋ 只用訂閱登入），Claude 填標題、交辦人、期限、份量、類型、標籤，專案不動、原句放說明
+  - [ ] D15 `type: todo` 寫進 Keel 規則（`src/rules.js`）← 下一步
   - [ ] 收尾：`docs/guide.md`、glossary 拿掉「規劃中」、`CHANGELOG.md`
 
 ## 紀錄
 
 
-### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 列出 Todo 開發項目並定順序；完成待辦檔格式、資料層 src/todos.js 與 Settings 頁
+### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 列出 Todo 開發項目並定順序；完成待辦檔格式、資料層、Settings 頁與 Todo 頁面
 
 #### 2026-12-20
 - 做了什麼：依 glossary 規格與現有程式（`src/tasks.js`、`projects.js`；目前只有 `projects.json`、沒有設定頁）整理出 15 個開發項目，分資料層、設定、介面、Claude 與提醒四組。
@@ -49,3 +50,26 @@ updated: 2026-12-20
 - 決定：統一 Todo 專案在 Settings 選資料夾，沒有 `CLAUDE.md` 時 Keel 建一份（用途說明 ＋ Keel 規則）並加進 Project Panel；還沒設定時進 Todo 頁面顯示通知，設定好就不再顯示。條件定為「沒設定或資料夾／`CLAUDE.md` 不見」而不是「第一次進入」，這樣設定失效時會再提示。考慮過：只能選已有 `CLAUDE.md` 的專案（多一道手續）。
 - 做了什麼：新增 `src/settings.js`（`SettingsStore`：預設值、檢查、寫回；`prepareTodoProject`）與 `test/settings.test.js`；`src/main.js` 加 `settings:get`／`settings:update`／`settings:pickTodoProject`，`preload.js` 開放對應函式；畫面新增 `#settings-view`（General：期限提醒天數；Todo：統一 Todo 專案、類型清單），Project Panel 右上角加 `Settings`，改了即存、不合法顯示錯誤並還原。CHANGELOG `[Unreleased]` 記上 Settings 頁。
 - 驗證：`npm test` 42 個全部通過（新增 6 個）。實際啟動 Keel（獨立 userData，用 scratchpad 的 Electron 驅動腳本）：Settings 開得起來、預設的不存在資料夾顯示警告、提醒天數改 5 寫進 settings.json、-1 顯示錯誤並還原為 5、類型清單去掉空行與重複後寫入、`← Back` 回到 Project Panel；截圖確認版面（修正長路徑撐寬與警告撐滿整列）。`Choose Folder` 的原生對話框無法自動操作，未在畫面上驗證，只有 `prepareTodoProject` 的單元測試。
+- 做了什麼：實作 C7–C10。`src/main.js` 加 `todos:list`（Project Panel 的專案 ＋ 統一 Todo 專案，主程序算好分組、統計、Done 排序，補上專案名稱與附件資料夾是否存在）、`todos:create`／`update`／`addLog`／`open`／`attachments`／`openLink`；畫面新增 `#todo-view`（統計、`Open`／`Done` 分頁、搜尋、四個篩選、依期限分組、展開詳細、`New Todo`／`Edit` 表單、未設定統一 Todo 專案的通知），入口在 Project Panel 右上角與 Sidebar 的 `Todos`；畫面切換改成共用的 `showView`／`enterView`／`leaveView`（記住從哪進來，Back 回去）。`src/todos.js` 的 `updateTodo` 支援改「## 說明」，加 1 個測試。
+- 決定（Claude 自行決定，已告知使用者，可調整）：專案建立後不能改，理由是要搬檔案與附件資料夾，需要時再做；標籤先手動逗號輸入，D13 再由 Claude 產生；分組由主程序算好再傳給畫面，避免畫面重寫一份規則；不監看 `todos/`，外部改動按 `Refresh`。考慮過：監看各專案 `todos/`（專案多時監看數量大，先不做）。
+- 驗證：`npm test` 43 個全部通過。實際啟動 Keel（獨立 userData ＋ 暫存統一 Todo 專案，scratchpad 的 Electron 驅動腳本，只寫暫存資料夾）：未設定時顯示通知、設定後消失；統計 3 Open／1 Overdue／0 Due This Week 與分組符合種子資料；`New Todo` 建立的檔案欄位正確（期限、類型、標籤、連結、交辦人、說明）並自動展開；處理紀錄 Enter 寫入檔案；搜尋「板廠」、篩選 Hard 結果正確；`Edit` 時專案鎖定、改標題不新增檔案；狀態改 Done 寫入 `closed`、出現在 `Done` 分頁；`Settings` 捷徑捲到 Todo 區塊，Back 依序回到 Todo 頁面與 Project Panel。截圖確認版面。未驗證：搜尋時輸入框保持焦點（腳本沒有先聚焦，程式上搜尋只重畫清單）、`Choose Folder` 對話框、開啟連結與附件資料夾的實際效果。
+- 結論：今天（2026-12-20）是週日，「本週」只剩今天，明天到期的待辦算 Later，統計的本週到期為 0；符合既定規則，但週日看起來不直覺，之後可考慮改成「7 天內」。
+- 決定（使用者）：「本週到期」改成「7 天內到期」。分組 `Next 7 Days`＝明天到第 7 天（不看星期幾），統計 `Due in 7 Days`＝今天＋7 天內。理由：週日時「本週」只剩當天，明天到期的不算，不直覺。考慮過：維持本週（符合月曆習慣，但週末幾乎沒參考價值）。
+- 驗證：`npm test` 43 個全部通過（分組測試改為 7 天內，新增週日跨週的案例）；重跑 Keel 驅動腳本，統計為 3 Open／1 Overdue／1 Due in 7 Days，明天到期的待辦歸在 Next 7 Days。
+- 決定（使用者）：目標文字「本週到期」改為「7 天內到期」，與實作一致。
+- 做了什麼：實作 D14。`src/main.js` 把讀待辦抽成 `collectTodos()`，新增 `todos:reminders`（用 `todos.reminders` 與 Settings 的 `remindDays`）；Project Panel 上方加 `#reminders` 區塊（`Reminders`、逾期／N 天內到期數量、`Open Todos`），每次 `renderProjects` 時重新讀取；點一列打開 Todo 頁面並展開該待辦。glossary 新增「期限提醒（Reminders）」，CHANGELOG、README 已記。
+- 決定（Claude 自行決定，可調整）：只列期限是日期的待辦（做完回報、被問到再做不列）；最多 8 列，其餘「+N more」；回到 Project Panel 或按 `Refresh` 才重新讀取，不另外監看。
+- 驗證：`npm test` 43 個全部通過。實際啟動 Keel（獨立 userData ＋ 暫存統一 Todo 專案，提醒 3 天）：列出逾期 2 天、1 天後、3 天後三筆，4 天後、做完回報、已完成的沒有列出；標題顯示「逾期 1 · 3 天內到期 2」；點第二列打開 Todo 頁面且「檢查測試異常」展開；全部改成完成後回到 Project Panel，提醒區塊隱藏。截圖發現多出一行「null」（`replaceChildren` 把 null 當文字），已修正並重新確認。
+- 做了什麼：實作 C11–C12。`src/main.js` 新增 `todos:project`（單一專案的待辦與已結束數量），`claudeArgs` 支援 `mode.todo`（初始 prompt 加上 `todos.sessionPrompt`）；`src/todos.js` 新增 `sessionPrompt`（＋1 測試）；畫面新增 `projectTodoSection`（Project View 的 Todos 區塊）、共用的 `todoSessionButtons`（Project View 與 Todo 頁面都用）、`openTodoPage`（`New Todo` 帶入專案）。
+- 決定（Claude 自行決定，可調整）：Project View 不另做表單，新增與詳細沿用 Todo 頁面；`Make Task` 用待辦標題當 Task 名稱、說明當目標，同名 Task 已存在就直接歸過去（都先確認）；從待辦開的 session 初始 prompt 請 Claude 把處理重點寫回「## 處理紀錄」並更新狀態，讓 D15 之前也能照格式寫。
+- 驗證：`npm test` 44 個全部通過。實際啟動 Keel（獨立 userData、暫存專案與統一 Todo 專案；node-pty 換成只記錄參數的假物件，不真的啟動 claude）：Todos 區塊顯示 2 筆與「另有 1 個已結束」；有 Task 的顯示 `Open Session`，沒 Task 的顯示 `New Session`、`Make Task`；`Open Session` 的參數為 `--name 電路檢查` 且初始 prompt 指向待辦檔；`Make Task` 建立 Task（目標＝說明）、待辦 `task` 改指向它、開 session，之後按鈕變 `Open Session`；`New Todo` 表單專案預設為該專案；Todo 頁面上統一 Todo 專案的待辦沒有 session 按鈕；從 Todo 頁面開未歸類 session 的 cwd 是該專案、沒有 `--name`、prompt 指向待辦檔。截圖確認版面。未驗證：真的啟動 claude 後 Claude 是否照 prompt 寫回待辦檔。
+- 決定（使用者）：統一 Todo 專案放兩種待辦：不需要 session 的提醒類（採購、申請料號…）與需要 session 但不屬於既有專案的。因此它的待辦也顯示 `New Session`／`Make Task`（開在 Todo 專案），提醒類不按即可。考慮過：Todo 專案的待辦一律沒有 session 按鈕（C11–C12 原本的實作，Claude 誤讀規格）；加「需要 session」欄位或依類型隱藏（多一個要填的欄位，沒必要）。
+- 決定（使用者）：D13「一句話建立」不猜專案／Task：預設統一 Todo 專案，需要歸到專案或 Task 時使用者在表單自己選；Claude 只拆標題、交辦人、期限、份量、類型、標籤、說明。理由：明確屬於某專案的待辦使用者會直接選，其餘放 Todo 專案即可，猜錯反而要改。
+- 做了什麼：`todoSessionButtons` 拿掉「Todo 專案的待辦不顯示」的條件；`collectTodos` 在統一 Todo 專案不在 Project Panel 清單時也補進 `projects`（session 按鈕要知道它的 Task）。glossary「存放」「Session」、README 已更新。
+- 驗證：`npm test` 46 個全部通過（含開發內容討論 session 新增的測試）；重跑 Keel 驅動腳本，Todo 頁面上統一 Todo 專案的「繳電話費」顯示 `New Session`、`Make Task`，其他按鈕與參數不變。
+- 結論（官方文件查證，D13 呼叫方式）：(A) 用使用者本機、未修改的 `claude -p` 搭配使用者自己的訂閱登入：法律頁允許使用者以自己的訂閱登入未修改的 Claude Code binary（https://code.claude.com/docs/en/legal-and-compliance.md），用量算進訂閱額度（https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan，摘要閱讀、非逐字）；`--json-schema` 搭配 `--output-format json`，結果在 `structured_output`（https://code.claude.com/docs/en/headless.md、https://code.claude.com/docs/en/cli-reference.md）。(B) `--bare` 不載入設定，但不能用訂閱登入、需要 API key。(C) Agent SDK：第三方產品不得提供 claude.ai 登入，要用 API key（https://code.claude.com/docs/en/agent-sdk/overview.md）。(D) 直接呼叫 API：要 API key，claude-haiku-5-5 每百萬 token 輸入 0.10、輸出 0.50 美元（https://platform.claude.com/docs/en/about-claude/pricing）。B、C、D 都要 Keel 經手 API key，與「Keel 不處理憑證」衝突。另：`-p` 模式下環境變數 `ANTHROPIC_API_KEY` 優先於訂閱登入（https://code.claude.com/docs/en/authentication.md）。Keel 在第三方 app 啟動 CLI 這個情境，文件沒有逐字寫到，屬推論；公開發佈前再確認。
+- 驗證（本機實測，Claude Code 2.1.302，空資料夾，移除 `ANTHROPIC_API_KEY`）：`claude -p --output-format json --json-schema <schema> --tools "" --no-session-persistence --setting-sources "" --model haiku --system-prompt <prompt> "<一句話>" < /dev/null` 可用：`--tools ""` 不影響結構化輸出，`num_turns` 2，每句約 4–5 秒，輸入約 2,200 token，`is_error` false。不加 `--setting-sources ""` 時會載入使用者的全域 `~/.claude/CLAUDE.md`（模型能引用其第一個標題），輸入多 1,400 token；加了就不會。沒有導向 stdin 時會等 3 秒並警告。四句測試結果：交辦人、期限（日期／report／on-request）、份量、類型、沿用既有標籤大致正確；「老闆問起再整理」把老闆當交辦人（可接受，表單可改）；「下週三」依週一起算換成 2026-12-23。
+- 決定（使用者）：D13 用 `claude -p`、模型用 Haiku、只用訂閱方式不另外計費（呼叫時移除 `ANTHROPIC_API_KEY`）。理由：Keel 不經手憑證，也不想另外付 API 費用。考慮過：Agent SDK、直接呼叫 API、`--bare`（都要 API key）；模型用 Claude Code 預設（較慢、吃額度較多）；保留 `ANTHROPIC_API_KEY`（有設時會改成 API 計費）。
+- 決定（使用者確認）：一句話建立只是填表的另一個入口，不用時照樣手動填；Claude 填完每個欄位都能改，按 `Create` 才寫入。
+- 做了什麼：實作 D13。`src/todos.js` 新增 `parseSchema`（類型 enum 用 Settings 清單）、`parsePrompt`（今天日期與星期、交辦人／期限／份量規則、既有標籤）、`normalizeParsed`（日期格式、類型清單、份量預設 normal、標籤去重），＋3 測試；`src/main.js` 新增 `todos:parse`（spawn `claude -p`，cwd 為系統暫存資料夾、stdin 關閉、90 秒逾時、`is_error` 或沒有 `structured_output` 時顯示錯誤）；`New Todo` 表單最上方加「一句話」輸入框與 `Fill with Claude`（Enter 也可），填入後原句放說明（說明空的才放）。glossary、CHANGELOG、README 已記。
+- 驗證：`npm test` 49 個全部通過。實際啟動 Keel、真的呼叫 `claude -p`（訂閱登入，暫存統一 Todo 專案，既有標籤 PCB／板廠／報價）：開表單時「一句話」已聚焦；Enter 後顯示「Claude 整理中…」，約 5 秒填好：標題「與板廠確認A板交期並詢問報價」、交辦人王經理、期限 2026-12-23、Hard、聯絡回報、標籤沿用板廠與報價、說明為原句、專案維持統一 Todo 專案；按 `Create` 後檔案欄位正確。截圖確認版面。未驗證：未登入或 claude 不在 PATH 時的錯誤訊息。

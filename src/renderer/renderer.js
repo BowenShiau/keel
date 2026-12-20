@@ -50,17 +50,40 @@ function button(text, onClick, props = {}) {
 
 // ---------------- Project Panel ----------------
 
+// 最上層的畫面，同時只顯示一個
+const VIEWS = ['panel-view', 'session-view', 'settings-view', 'todo-view'];
+const currentView = () => VIEWS.find((id) => !$(id).classList.contains('hidden'));
+function showView(id) {
+  for (const v of VIEWS) $(v).classList.toggle('hidden', v !== id);
+}
+
+// Settings、Todo 這類頁面：記住從哪個畫面進來，按 Back 回去
+const returnTo = {};
+function enterView(id) {
+  const from = currentView();
+  if (from && from !== id) returnTo[id] = from;
+  showView(id);
+}
+function leaveView(id) {
+  const to = returnTo[id];
+  if (to === 'session-view') {
+    showSessions();
+    refitActive();
+  } else if (to === 'todo-view') {
+    showView('todo-view');
+    renderTodos();
+  } else {
+    showPanel();
+  }
+}
+
 function showPanel() {
-  $('session-view').classList.add('hidden');
-  $('settings-view').classList.add('hidden');
-  $('panel-view').classList.remove('hidden');
+  showView('panel-view');
   renderProjects();
 }
 
 function showSessions() {
-  $('panel-view').classList.add('hidden');
-  $('settings-view').classList.add('hidden');
-  $('session-view').classList.remove('hidden');
+  showView('session-view');
 }
 
 function timeAgo(ms) {
@@ -82,7 +105,42 @@ function taskSummary(tasks) {
     .join(' · ');
 }
 
+// 期限提醒：Project Panel 上方，列出逾期與 N 天內到期的待辦（天數在 Settings；Schedule 完成後併入）。沒有就不顯示
+const REMINDER_MAX = 8; // 超過的收成「+N more」，到 Todo 頁面看
+async function renderReminders() {
+  const box = $('reminders');
+  const r = await keel.todoReminders();
+  box.classList.toggle('hidden', !r.items.length);
+  if (!r.items.length) return box.replaceChildren();
+  const today = todayStr();
+  const overdue = r.items.filter((t) => t.due < today).length;
+  const openTodo = (t) => {
+    if (t) todoExpanded.add(todoKey(t));
+    todoTab = 'open';
+    showTodos();
+  };
+  const rows = r.items.slice(0, REMINDER_MAX).map((t) => {
+    const row = el('div', { className: 'reminder-row', title: '在 Todo 頁面打開' },
+      el('span', { className: `reminder-due${t.due < today ? ' warn' : ''}`, textContent: dueText(t) }),
+      el('span', { className: 'reminder-title', textContent: t.title }),
+      el('span', { className: 'reminder-where', textContent: whereText(t) }));
+    row.addEventListener('click', () => openTodo(t));
+    return row;
+  });
+  const more = r.items.length - REMINDER_MAX;
+  box.replaceChildren(...[
+    el('div', { className: 'reminders-head' },
+      el('span', { className: 'reminders-title', textContent: 'Reminders' }),
+      el('span', { className: 'muted', textContent: [overdue && `逾期 ${overdue}`, r.items.length - overdue && `${r.days} 天內到期 ${r.items.length - overdue}`].filter(Boolean).join(' · ') }),
+      el('span', { className: 'spacer' }),
+      button('Open Todos', () => openTodo())),
+    ...rows,
+    more > 0 ? el('div', { className: 'muted reminder-more', textContent: `+${more} more，到 Todo 頁面查看` }) : null,
+  ].filter(Boolean));
+}
+
 async function renderProjects() {
+  renderReminders();
   const list = $('project-list');
   const projects = await keel.listProjects();
   list.replaceChildren();
@@ -115,24 +173,9 @@ async function renderProjects() {
 // ---------------- Settings ----------------
 // 一個頁面分功能區塊（General、Todo…）；改了馬上寫回設定檔，沒有 Save 按鈕。
 // section：要捲到的區塊（例：從 Todo 頁面按 Settings 時傳 'todo'）
-let settingsReturn = null; // 按 Back 回到哪個畫面
-
 function showSettings(section) {
-  const from = ['panel-view', 'session-view'].find((id) => !$(id).classList.contains('hidden'));
-  if (from) settingsReturn = from;
-  $('panel-view').classList.add('hidden');
-  $('session-view').classList.add('hidden');
-  $('settings-view').classList.remove('hidden');
+  enterView('settings-view');
   renderSettings(section);
-}
-
-function closeSettings() {
-  if (settingsReturn === 'session-view') {
-    showSessions();
-    refitActive();
-  } else {
-    showPanel();
-  }
 }
 
 // 區塊標題旁的訊息：Saved 或錯誤
@@ -207,7 +250,385 @@ async function renderSettings(section) {
 }
 
 $('open-settings').addEventListener('click', () => showSettings());
-$('settings-back').addEventListener('click', closeSettings);
+$('settings-back').addEventListener('click', () => leaveView('settings-view'));
+
+// ---------------- Todo 頁面 ----------------
+// 所有專案（含統一 Todo 專案）的待辦：統計、依期限分組、篩選與搜尋；Done 分頁回顧完成與取消的。
+// 資料層在 src/todos.js，分組由主程序算好（每筆帶 group）
+
+const TODO_STATUS = { open: 'Open', waiting: 'Waiting', done: 'Done', cancelled: 'Cancelled' };
+const TODO_EFFORT = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const TODO_GROUP = {
+  overdue: 'Overdue', today: 'Today', next7Days: 'Next 7 Days', later: 'Later',
+  report: 'Report When Done', 'on-request': 'When Asked', none: 'No Due Date',
+};
+const DUE_KIND = { date: 'Date', report: 'Report when done', 'on-request': 'When asked', none: 'No due date' };
+
+let todoData = null; // 最近一次 keel.listTodos() 的結果
+let todoTab = 'open'; // open：進行中＋等回覆；done：完成＋取消
+let todoForm = null; // { mode: 'new' | 'edit', todo? }
+const todoFilter = { q: '', category: '', effort: '', tag: '', assignee: '' };
+const todoExpanded = new Set(); // 展開的待辦：`${專案路徑}|${名稱}`
+const todoKey = (t) => `${t.projectDir}|${t.name}`;
+
+function showTodos() {
+  enterView('todo-view');
+  renderTodos();
+}
+
+// 日期差（天）：a − b，兩個都是 YYYY-MM-DD
+const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00`) - new Date(`${b}T00:00`)) / 86400000);
+const todayStr = () => new Date().toLocaleDateString('sv-SE');
+
+function dueText(t) {
+  if (t.due === 'report') return 'Report when done';
+  if (t.due === 'on-request') return 'When asked';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.due)) return '';
+  if (t.status === 'done' || t.status === 'cancelled') return t.due;
+  const d = dayDiff(t.due, todayStr());
+  if (d < 0) return `${t.due}（逾期 ${-d} 天）`;
+  if (d === 0) return `${t.due}（今天）`;
+  return `${t.due}（${d} 天後）`;
+}
+
+const whereText = (t) => `${t.inTodoProject ? 'Todo' : t.projectName}${t.task ? ` / ${t.task}` : ''}`;
+
+function todoMatches(t) {
+  const f = todoFilter;
+  if (f.category && t.category !== f.category) return false;
+  if (f.effort && t.effort !== f.effort) return false;
+  if (f.tag && !t.tags.includes(f.tag)) return false;
+  if (f.assignee && t.assignee !== f.assignee) return false;
+  if (!f.q.trim()) return true;
+  const hay = [t.title, t.description, t.assignee, t.category, t.task, t.projectName, ...t.tags, ...t.log.map((l) => l.text)]
+    .join('\n').toLowerCase();
+  return f.q.trim().toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+}
+
+async function renderTodos() {
+  todoData = await keel.listTodos();
+  if (currentView() !== 'todo-view') return;
+  const d = todoData;
+  const rerender = () => renderTodos();
+
+  // 統一 Todo 專案還沒設定（或資料夾不見）：一直提示到設定好為止
+  const notice = d.todoProjectOk ? null : el('div', { className: 'lf-notice todo-notice' },
+    el('span', { textContent: '還沒設定統一 Todo 專案：不屬於任何專案的待辦會放在那裡。選一個資料夾建立（沒有 CLAUDE.md 時 Keel 會建一份並加進 Project Panel）。' }),
+    el('span', { className: 'spacer' }),
+    button('Choose Folder', async () => {
+      const r = await keel.pickTodoProject();
+      if (r && !r.ok) alert(r.error);
+      rerender();
+    }, { className: 'primary' }));
+
+  const stat = (label, n, cls = '') => el('div', { className: `todo-stat ${cls}` },
+    el('div', { className: 'todo-stat-n', textContent: n }), el('div', { className: 'todo-stat-label', textContent: label }));
+  const stats = el('div', { className: 'todo-stats' },
+    stat('Open', d.summary.total),
+    stat('Overdue', d.summary.overdue, d.summary.overdue ? 'warn' : ''),
+    stat('Due in 7 Days', d.summary.dueSoon));
+
+  // 篩選選項從現有待辦收集
+  const all = [...d.active, ...d.done];
+  const uniq = (xs) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const listBox = el('div', { className: 'task-list' });
+  const filterSelect = (key, label, values, names = {}) => {
+    const sel = el('select', { className: 'task-input todo-filter' },
+      el('option', { value: '', textContent: label }),
+      ...values.map((v) => el('option', { value: v, textContent: names[v] || v, selected: todoFilter[key] === v })));
+    sel.addEventListener('change', () => { todoFilter[key] = sel.value; drawTodoList(listBox); });
+    return sel;
+  };
+  const search = el('input', { className: 'task-input todo-search', placeholder: 'Search', value: todoFilter.q });
+  search.addEventListener('input', () => { todoFilter.q = search.value; drawTodoList(listBox); });
+  const tab = (key, label, n) => button(`${label}（${n}）`, () => { todoTab = key; rerender(); },
+    { className: `todo-tab${todoTab === key ? ' active' : ''}` });
+  const toolbar = el('div', { className: 'todo-toolbar' },
+    tab('open', 'Open', d.active.length),
+    tab('done', 'Done', d.done.length),
+    el('span', { className: 'spacer' }),
+    search,
+    filterSelect('category', 'All Types', uniq([...d.categories, ...all.map((t) => t.category)])),
+    filterSelect('effort', 'All Effort', Object.keys(TODO_EFFORT), TODO_EFFORT),
+    filterSelect('tag', 'All Tags', uniq(all.flatMap((t) => t.tags))),
+    filterSelect('assignee', 'All Assignees', uniq(all.map((t) => t.assignee))));
+
+  $('todo-body').replaceChildren(...[notice, todoForm ? todoFormView(rerender) : null, stats, toolbar, listBox].filter(Boolean));
+  drawTodoList(listBox);
+}
+
+// 只重畫清單（搜尋時輸入框不會失去焦點）
+function drawTodoList(box) {
+  const d = todoData;
+  const rerender = () => renderTodos();
+  const nodes = [];
+  if (todoTab === 'open') {
+    const shown = d.active.filter(todoMatches);
+    for (const g of Object.keys(TODO_GROUP)) {
+      const items = shown.filter((t) => t.group === g);
+      if (!items.length) continue;
+      nodes.push(el('div', { className: `todo-group${g === 'overdue' ? ' warn' : ''}`, textContent: `${TODO_GROUP[g]}（${items.length}）` }));
+      nodes.push(...items.map((t) => todoRow(t, rerender)));
+    }
+    if (!nodes.length) {
+      nodes.push(el('div', { className: 'empty', textContent: d.active.length ? '沒有符合篩選條件的待辦。' : '還沒有待辦。按 New Todo 建立第一個。' }));
+    }
+  } else {
+    const shown = d.done.filter(todoMatches);
+    nodes.push(...shown.map((t) => todoRow(t, rerender)));
+    if (!shown.length) nodes.push(el('div', { className: 'empty', textContent: d.done.length ? '沒有符合篩選條件的待辦。' : '還沒有完成或取消的待辦。' }));
+  }
+  box.replaceChildren(...nodes);
+}
+
+// 待辦的 session 按鈕：屬於 Task → Open Session；沒有 Task → New Session（未歸類）或 Make Task；已結束的沒有按鈕。
+// 統一 Todo 專案的待辦也有（session 開在 Todo 專案）；不需要 session 的提醒類不按就好。
+// project：{ path, name }；taskNames：這個專案的 Task 名稱
+const INVALID_TASK_CHARS = /[\\/:*?"<>|]/g;
+function todoSessionButtons(t, project, taskNames, rerender) {
+  if (t.status === 'done' || t.status === 'cancelled') return [];
+  const target = openProjects.get(project.path) || project;
+  if (t.task && taskNames.includes(t.task)) {
+    return [button('Open Session', () => newSession(target, { task: t.task, todo: t.name }),
+      { className: 'primary', title: `在 Task「${t.task}」開 session 處理這個待辦` })];
+  }
+  const makeTask = async () => {
+    const name = t.title.replace(INVALID_TASK_CHARS, ' ').replace(/\s+/g, ' ').trim();
+    const exists = taskNames.includes(name);
+    if (!confirm(exists ? `Task「${name}」已經存在，把這個待辦歸到它底下並開 session？`
+      : `建立 Task「${name}」（說明當作目標），把這個待辦歸到它底下並開 session？`)) return;
+    if (!exists) {
+      const r = await keel.createTask(project.path, name, t.description);
+      if (!r.ok) return alert(r.error);
+    }
+    const r = await keel.updateTodo(t.projectDir, t.name, { task: name });
+    if (!r.ok) { alert(r.error); return rerender(); }
+    newSession(target, { task: name, todo: t.name });
+  };
+  return [
+    button('New Session', () => newSession(target, { todo: t.name }), { title: '開未歸類 session 處理這個待辦' }),
+    button('Make Task', makeTask, { title: '把這個待辦升級成 Task，再開 session' }),
+  ];
+}
+
+// 從 Project View 打開 Todo 頁面：展開某個待辦，或開 New Todo 表單（預設這個專案）
+function openTodoPage({ todo, newFor } = {}) {
+  if (todo) todoExpanded.add(todoKey(todo));
+  todoForm = newFor ? { mode: 'new', projectDir: newFor } : todoForm;
+  todoTab = 'open';
+  showTodos();
+}
+
+async function todoCall(promise, rerender) {
+  const r = await promise;
+  if (!r.ok) alert(r.error);
+  rerender();
+  return r.ok;
+}
+
+const sameDir = (a, b) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
+const todoTaskNames = (dir) => todoData?.projects.find((p) => sameDir(p.path, dir))?.tasks || [];
+
+function todoRow(t, rerender) {
+  const key = todoKey(t);
+  const open = todoExpanded.has(key);
+  const status = button(TODO_STATUS[t.status] || t.status, (e) => popupMenu(e.currentTarget, Object.keys(TODO_STATUS).map((s) => ({
+    label: TODO_STATUS[s],
+    checked: s === t.status,
+    onClick: () => todoCall(keel.updateTodo(t.projectDir, t.name, { status: s }), rerender),
+  }))), { className: `status todo-status-${t.status}`, title: '點一下改狀態' });
+  const due = dueText(t);
+  const overdue = t.group === 'overdue';
+
+  const head = el('div', { className: 'task-head' },
+    el('span', { className: 'task-caret', textContent: open ? '▾' : '▸' }),
+    el('span', { className: 'todo-title', textContent: t.title, title: t.title }),
+    status,
+    t.error ? el('span', { className: 'badge warn', textContent: '格式錯誤', title: t.error }) : null,
+    el('span', { className: 'todo-tags' }, ...t.tags.map((tag) => el('span', { className: 'todo-tag', textContent: tag }))),
+    el('span', { className: 'spacer' }),
+    el('span', { className: 'todo-meta', textContent: whereText(t), title: t.projectDir }),
+    t.category ? el('span', { className: 'todo-meta', textContent: t.category }) : null,
+    t.effort ? el('span', { className: `todo-meta todo-effort-${t.effort}`, textContent: TODO_EFFORT[t.effort] || t.effort }) : null,
+    t.assignee ? el('span', { className: 'todo-meta', textContent: t.assignee, title: '交辦人' }) : null,
+    el('span', { className: `todo-due${overdue ? ' warn' : ''}`, textContent: t.status === 'done' || t.status === 'cancelled' ? `Closed ${t.closed || t.updated}` : due }));
+  head.addEventListener('click', () => {
+    if (open) todoExpanded.delete(key);
+    else todoExpanded.add(key);
+    rerender();
+  });
+  if (!open) return el('div', { className: 'task' }, head);
+
+  const logInput = el('input', { className: 'task-input todo-log-input', placeholder: '新增處理紀錄，Enter 送出' });
+  const addLog = async () => {
+    if (!logInput.value.trim()) return;
+    await todoCall(keel.addTodoLog(t.projectDir, t.name, logInput.value), rerender);
+  };
+  logInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLog(); } });
+
+  const info = [
+    ['期限', due || '—'], ['交辦人', t.assignee || '—'], ['建立', t.created || '—'], ['更新', t.updated || '—'],
+    ...(t.closed ? [['結束', t.closed]] : []),
+  ];
+  return el('div', { className: 'task open' }, head,
+    el('div', { className: 'task-body' },
+      el('div', { className: 'task-body-head' },
+        el('div', { className: 'todo-info' }, ...info.map(([k, v]) => el('span', {}, el('span', { className: 'muted', textContent: `${k} ` }), v))),
+        el('span', { className: 'spacer' }),
+        ...todoSessionButtons(t, { path: t.projectDir, name: t.projectName }, todoTaskNames(t.projectDir), rerender),
+        button('Edit', () => { todoForm = { mode: 'edit', todo: t }; rerender(); }),
+        button(t.hasAttachments ? 'Attachments' : 'Create Attachments Folder', () => todoCall(keel.openTodoAttachments(t.projectDir, t.name), rerender),
+          { title: `todos/${t.name}/` }),
+        button('Open File', () => keel.openTodoFile(t.projectDir, t.name), { title: `用 VS Code 開啟 todos/${t.name}.md` })),
+      t.error ? el('div', { className: 'badge warn', textContent: t.error }) : null,
+      el('h4', { textContent: '說明' }),
+      el('div', { className: `task-text${t.description ? '' : ' muted'}`, textContent: t.description || '（沒有說明）' }),
+      t.links.length ? el('h4', { textContent: '連結' }) : null,
+      t.links.length ? el('div', { className: 'todo-links' }, ...t.links.map((link) =>
+        button(link, () => todoCall(keel.openTodoLink(link), () => {}), { className: 'todo-link', title: '開啟' }))) : null,
+      el('h4', { textContent: `處理紀錄（${t.log.length}）` }),
+      t.log.length ? el('ul', { className: 'todo-log' }, ...t.log.map((l) =>
+        el('li', {}, el('span', { className: 'muted', textContent: l.date }), el('span', { textContent: l.text })))) : null,
+      el('div', { className: 'todo-log-add' }, logInput, button('Add', addLog))));
+}
+
+// New Todo／Edit 表單。專案建立後不能改（要搬檔案，之後再做）
+function todoFormView(rerender) {
+  const d = todoData;
+  const editing = todoForm.mode === 'edit';
+  const t = editing ? todoForm.todo : {};
+  const input = (value, placeholder) => el('input', { className: 'task-input', value: value || '', placeholder: placeholder || '' });
+  const select = (options, value) => el('select', { className: 'task-input' },
+    ...options.map(([v, label]) => el('option', { value: v, textContent: label, selected: v === value })));
+
+  const title = input(t.title, '要做什麼，例如：聯絡板廠確認交期');
+  // 專案：統一 Todo 專案（不屬於專案）＋ Project Panel 的專案
+  const projectOptions = [
+    ...(d.todoProject ? [[d.todoProject, '（不屬於專案）統一 Todo 專案']] : []),
+    ...d.projects.filter((p) => !p.isTodoProject).map((p) => [p.path, p.name]),
+  ];
+  const preset = todoForm.projectDir && projectOptions.find(([v]) => sameDir(v, todoForm.projectDir))?.[0];
+  const project = select(projectOptions, editing ? t.projectDir : (preset || d.todoProject || projectOptions[0]?.[0]));
+  if (editing) {
+    if (!projectOptions.some(([v]) => v === t.projectDir)) project.append(el('option', { value: t.projectDir, textContent: whereText(t), selected: true }));
+    project.disabled = true;
+    project.title = '建立後不能改專案';
+  }
+  const task = el('select', { className: 'task-input' });
+  const fillTasks = () => {
+    const p = d.projects.find((x) => x.path === project.value);
+    const names = p ? p.tasks : [];
+    task.replaceChildren(el('option', { value: '', textContent: '（不指定 Task）' }),
+      ...[...new Set([...names, ...(t.task ? [t.task] : [])])].map((n) => el('option', { value: n, textContent: n, selected: n === t.task })));
+  };
+  fillTasks();
+  project.addEventListener('change', fillTasks);
+
+  const category = select([['', '（不指定）'], ...[...new Set([...d.categories, ...(t.category ? [t.category] : [])])].map((c) => [c, c])], t.category || '');
+  const effort = select(Object.entries(TODO_EFFORT), t.effort || 'normal');
+  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '');
+  const dueKind = select(Object.entries(DUE_KIND), isDate ? 'date' : t.due || (editing ? 'none' : 'date'));
+  const dueDate = el('input', { type: 'date', className: 'task-input todo-date', value: isDate ? t.due : '' });
+  const syncDue = () => { dueDate.classList.toggle('hidden', dueKind.value !== 'date'); };
+  dueKind.addEventListener('change', syncDue);
+  syncDue();
+  const assignee = input(t.assignee, '誰交辦的（選填）');
+  const tags = input((t.tags || []).join(', '), '用逗號分隔，例如：PCB, 板廠');
+  const links = el('textarea', { className: 'task-input goal-input', rows: 2, value: (t.links || []).join('\n'),
+    placeholder: '外部資料夾、檔案或網址，一行一個（選填）' });
+  const description = el('textarea', { className: 'task-input goal-input', rows: 3, value: t.description || '', placeholder: '細節（選填）' });
+
+  // 一句話建立（只在 New Todo）：Claude 填標題、交辦人、期限、份量、類型、標籤；原句放說明；專案不動
+  let quick = null;
+  if (!editing) {
+    const sentence = el('input', { className: 'task-input', placeholder: '一句話描述，例如：王經理說下週三前要跟板廠確認 A 板交期，有點麻煩' });
+    const status = el('span', { className: 'muted todo-quick-status' });
+    const fill = async () => {
+      if (!sentence.value.trim()) return sentence.focus();
+      fillBtn.disabled = true;
+      status.textContent = 'Claude 整理中…';
+      const r = await keel.parseTodo(sentence.value);
+      fillBtn.disabled = false;
+      if (!r.ok) { status.textContent = ''; return alert(r.error); }
+      const f = r.fields;
+      title.value = f.title;
+      assignee.value = f.assignee;
+      effort.value = f.effort;
+      if (f.category) {
+        if (![...category.options].some((o) => o.value === f.category)) category.append(el('option', { value: f.category, textContent: f.category }));
+        category.value = f.category;
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(f.due)) { dueKind.value = 'date'; dueDate.value = f.due; }
+      else dueKind.value = f.due || 'none';
+      syncDue();
+      tags.value = f.tags.join(', ');
+      if (!description.value.trim()) description.value = sentence.value.trim();
+      status.textContent = '已填入，請確認後按 Create';
+      title.focus();
+    };
+    const fillBtn = button('Fill with Claude', fill, { title: '用 Claude 把這句話拆成欄位（claude -p，Haiku，算進訂閱額度）' });
+    sentence.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); fill(); }
+    });
+    quick = [el('label', { textContent: '一句話' }), el('div', { className: 'todo-form-row' }, sentence, fillBtn, status)];
+    setTimeout(() => sentence.focus());
+  }
+
+  const cancel = () => { todoForm = null; rerender(); };
+  const save = async () => {
+    let due = dueKind.value === 'date' ? dueDate.value : dueKind.value;
+    if (due === 'none') due = '';
+    if (dueKind.value === 'date' && !dueDate.value) return alert('請選擇期限日期，或把期限改成其他種類。');
+    if (!editing && !project.value) return alert('請先在 Settings 設定統一 Todo 專案，或加入一個專案。');
+    const fields = {
+      title: title.value, task: task.value, category: category.value, effort: effort.value, due,
+      assignee: assignee.value, tags: tags.value.split(/[,，]/), links: links.value.split(/\r?\n/), description: description.value,
+    };
+    const r = editing ? await keel.updateTodo(t.projectDir, t.name, fields) : await keel.createTodo(project.value, fields);
+    if (!r.ok) return alert(r.error);
+    if (!editing) todoExpanded.add(`${project.value}|${r.name}`);
+    todoForm = null;
+    rerender();
+  };
+  for (const i of [title, assignee, tags]) {
+    i.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); save(); }
+    });
+  }
+  if (editing) setTimeout(() => title.focus()); // New Todo 先聚焦「一句話」
+  const form = el('div', { className: 'task-form todo-form' },
+    ...(quick || []),
+    el('label', { textContent: '標題' }), title,
+    el('label', { textContent: '專案' }), el('div', { className: 'todo-form-row' }, project, task),
+    el('label', { textContent: '類型' }), el('div', { className: 'todo-form-row' }, category,
+      el('span', { className: 'muted', textContent: '份量' }), effort),
+    el('label', { textContent: '期限' }), el('div', { className: 'todo-form-row' }, dueKind, dueDate),
+    el('label', { textContent: '交辦人' }), assignee,
+    el('label', { textContent: '標籤' }), tags,
+    el('label', { textContent: '連結' }), links,
+    el('label', { textContent: '說明' }), description,
+    el('div', { className: 'task-form-actions' },
+      el('span', { className: 'muted', textContent: 'Ctrl+Enter 儲存、Esc 取消' }),
+      el('span', { className: 'spacer' }),
+      button('Cancel', cancel),
+      button(editing ? 'Save' : 'Create', save, { className: 'primary' })));
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); save(); }
+    if (e.key === 'Escape') cancel();
+  });
+  return form;
+}
+
+$('open-todos').addEventListener('click', showTodos);
+$('sidebar-todos').addEventListener('click', showTodos);
+$('todo-back').addEventListener('click', () => leaveView('todo-view'));
+$('todo-settings').addEventListener('click', () => showSettings('todo'));
+$('todo-refresh').addEventListener('click', () => renderTodos());
+$('todo-new').addEventListener('click', () => {
+  todoForm = { mode: 'new' };
+  todoTab = 'open';
+  renderTodos();
+});
 
 // ---------------- Session 狀態：Working／Needs you ----------------
 // 讀 Claude Code 設定的 terminal 標題（實測行為、文件沒寫，改版可能失效）：
@@ -385,8 +806,8 @@ function goalEditor(value, onSave, onCancel) {
 async function renderProjectView() {
   const project = openProjects.get(activeProject);
   const view = $('project-view');
-  const [tasks, rules, links] = await Promise.all([
-    keel.listTasks(project.path), keel.rulesStatus(project.path), keel.listLinked(project.path)]);
+  const [tasks, rules, links, projectTodos] = await Promise.all([
+    keel.listTasks(project.path), keel.rulesStatus(project.path), keel.listLinked(project.path), keel.projectTodos(project.path)]);
   if (activeTab.get(activeProject) !== TASKS_TAB || openProjects.get(activeProject) !== project) return;
   const rerender = () => renderProjectView();
 
@@ -523,6 +944,7 @@ async function renderProjectView() {
 
   view.replaceChildren(...[
     linkedSection(project, links, rerender),
+    projectTodoSection(project, projectTodos, tasks.map((t) => t.name), rerender),
     el('div', { className: 'pv-header' },
       el('h2', { textContent: 'Tasks' }),
       el('span', { className: 'spacer' }),
@@ -536,6 +958,38 @@ async function renderProjectView() {
       ...(showDone ? done.map(taskRow) : []))
       : creating ? null : el('div', { className: 'empty', textContent: '這個專案還沒有 Task。按 New Task 建立第一個。' }),
   ].filter(Boolean));
+}
+
+// Project View 的 Todo 區塊：這個專案進行中、等回覆的待辦，可收合；新增與詳細到 Todo 頁面
+const todoSectionClosed = new Set(); // 收合了 Todo 區塊的專案路徑
+function projectTodoSection(project, data, taskNames, rerender) {
+  const open = !todoSectionClosed.has(project.path);
+  const head = el('div', { className: 'pv-header lf-header' },
+    el('h2', { textContent: `${open ? '▾' : '▸'} Todos（${data.active.length}）` }),
+    data.doneCount ? el('span', { className: 'muted', textContent: `另有 ${data.doneCount} 個已結束` }) : null,
+    el('span', { className: 'spacer' }),
+    button('New Todo', () => openTodoPage({ newFor: project.path }), { title: '在 Todo 頁面新增，專案預設為這個專案' }),
+    button('Open Todos', () => openTodoPage()));
+  head.addEventListener('click', () => {
+    if (open) todoSectionClosed.add(project.path);
+    else todoSectionClosed.delete(project.path);
+    rerender();
+  });
+  if (!open) return el('div', { className: 'linked pv-todos' }, head);
+  const today = todayStr();
+  const rows = data.active.map((t) => {
+    const row = el('div', { className: 'lf-row pv-todo-row', title: '在 Todo 頁面打開' },
+      el('span', { className: `reminder-due${t.due && t.due < today && t.group === 'overdue' ? ' warn' : ''}`, textContent: dueText(t) || '—' }),
+      el('span', { className: 'reminder-title', textContent: t.title }),
+      el('span', { className: `status todo-status-${t.status}`, textContent: TODO_STATUS[t.status] || t.status }),
+      t.task ? el('span', { className: 'todo-meta', textContent: `Task：${t.task}` }) : null,
+      ...todoSessionButtons(t, project, taskNames, rerender));
+    row.addEventListener('click', () => openTodoPage({ todo: t }));
+    return row;
+  });
+  return el('div', { className: 'linked pv-todos' }, head,
+    rows.length ? el('div', { className: 'lf-list' }, ...rows)
+      : el('div', { className: 'muted lf-empty', textContent: '這個專案沒有進行中的待辦。' }));
 }
 
 // CLAUDE.md 沒有 Keel 規則（或是舊版）時的提示列：先讓使用者看內容，按了才寫入

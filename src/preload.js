@@ -10,6 +10,17 @@ contextBridge.exposeInMainWorld('keel', {
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickTodoProject: () => ipcRenderer.invoke('settings:pickTodoProject'),
 
+  listTodos: () => ipcRenderer.invoke('todos:list'),
+  todoReminders: () => ipcRenderer.invoke('todos:reminders'),
+  projectTodos: (dir) => ipcRenderer.invoke('todos:project', dir),
+  parseTodo: (sentence) => ipcRenderer.invoke('todos:parse', sentence),
+  createTodo: (dir, fields) => ipcRenderer.invoke('todos:create', dir, fields),
+  updateTodo: (dir, name, fields) => ipcRenderer.invoke('todos:update', dir, name, fields),
+  addTodoLog: (dir, name, entry) => ipcRenderer.invoke('todos:addLog', dir, name, entry),
+  openTodoFile: (dir, name) => ipcRenderer.invoke('todos:open', dir, name),
+  openTodoAttachments: (dir, name) => ipcRenderer.invoke('todos:attachments', dir, name),
+  openTodoLink: (target) => ipcRenderer.invoke('todos:openLink', target),
+
   listTasks: (dir) => ipcRenderer.invoke('tasks:list', dir),
   createTask: (dir, name, goal) => ipcRenderer.invoke('tasks:create', dir, name, goal),
   setTaskGoal: (dir, name, goal) => ipcRenderer.invoke('tasks:setGoal', dir, name, goal),

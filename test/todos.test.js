@@ -102,6 +102,21 @@ test('處理紀錄後面還有其他段落時，不會蓋掉', (ctx) => {
   assert.match(text, /## 處理紀錄\n\n- \d{4}-\d{2}-\d{2}：已寄出\n\n## 備註\n\n別刪我\n$/);
 });
 
+test('改說明：整段改寫「## 說明」，處理紀錄不動', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  const name = t.createTodo(p.dir, { title: '寄樣品', description: '舊的' });
+  t.addLog(p.dir, name, '已寄出');
+  t.updateTodo(p.dir, name, { description: '新的\n第二行' });
+  let todo = p.todo(name);
+  assert.equal(todo.description, '新的\n第二行');
+  assert.equal(todo.log.length, 1);
+  t.updateTodo(p.dir, name, { description: '' });
+  todo = p.todo(name);
+  assert.equal(todo.description, '');
+  assert.equal(todo.log.length, 1);
+});
+
 test('frontmatter 壞掉的檔案照樣列出並標示錯誤', (ctx) => {
   const p = tmpProject();
   ctx.after(p.cleanup);
@@ -123,38 +138,70 @@ test('沒有 todos/ 資料夾時回傳空清單；多個專案合併、同一資
   assert.deepEqual(all.map((x) => x.title), ['B 的', 'A 的']); // 期限近的在前
 });
 
-// 2026-12-23 是週三：今天、本週到 12-27（週日）
+// 今天 2026-12-23：7 天內＝12-24 到 12-30
 const NOW = new Date(2026, 11, 23, 15, 0);
 const sample = (due, status = 'open', extra = {}) => ({ name: due + status, title: due, due, status, created: '2026-12-01', updated: '2026-12-01', closed: '', ...extra });
 
-test('依期限分組：逾期、今天、本週、之後、做完回報、被問到再做、沒期限；結束的不列', () => {
+test('依期限分組：逾期、今天、7 天內、之後、做完回報、被問到再做、沒期限；結束的不列', () => {
   const todos = [
-    sample('2026-12-22'), sample('2026-12-23'), sample('2026-12-27', 'waiting'), sample('2026-12-28'),
+    sample('2026-12-22'), sample('2026-12-23'), sample('2026-12-30', 'waiting'), sample('2026-12-31'),
     sample('report'), sample('on-request'), sample(''), sample('2026-12-20', 'done'),
   ];
   const g = t.groupByDue(todos, NOW);
   const due = (k) => g[k].map((x) => x.due);
   assert.deepEqual(due('overdue'), ['2026-12-22']);
   assert.deepEqual(due('today'), ['2026-12-23']);
-  assert.deepEqual(due('thisWeek'), ['2026-12-27']);
-  assert.deepEqual(due('later'), ['2026-12-28']);
+  assert.deepEqual(due('next7Days'), ['2026-12-30']);
+  assert.deepEqual(due('later'), ['2026-12-31']);
   assert.deepEqual(due('report'), ['report']);
   assert.deepEqual(due('on-request'), ['on-request']);
   assert.deepEqual(due('none'), ['']);
-  assert.deepEqual(t.summarize(todos, NOW), { total: 7, overdue: 1, thisWeek: 2 });
+  assert.deepEqual(t.summarize(todos, NOW), { total: 7, overdue: 1, dueSoon: 2 });
 });
 
-test('週日時本週只剩今天', () => {
+test('7 天內不受星期影響：週日時明天到期也算 7 天內', () => {
   const sunday = new Date(2026, 11, 27);
-  const g = t.groupByDue([sample('2026-12-27'), sample('2026-12-28')], sunday);
-  assert.equal(g.today.length, 1);
-  assert.equal(g.later.length, 1);
+  const g = t.groupByDue([sample('2026-12-28'), sample('2027-01-03'), sample('2027-01-04')], sunday);
+  assert.deepEqual(g.next7Days.map((x) => x.due), ['2026-12-28', '2027-01-03']);
+  assert.deepEqual(g.later.map((x) => x.due), ['2027-01-04']);
 });
 
 test('期限提醒：逾期與 N 天內到期，天數可設定', () => {
   const todos = [sample('2026-12-20'), sample('2026-12-26'), sample('2026-12-27'), sample('report'), sample('2026-12-21', 'cancelled')];
   assert.deepEqual(t.reminders(todos, NOW).map((x) => x.due), ['2026-12-20', '2026-12-26']);
   assert.deepEqual(t.reminders(todos, NOW, 4).map((x) => x.due), ['2026-12-20', '2026-12-26', '2026-12-27']);
+});
+
+test('從待辦開 session 的 prompt：指出待辦檔，並說明處理紀錄與狀態怎麼寫回', () => {
+  const p = t.sessionPrompt('2026-12-20-寄樣品');
+  assert.match(p, /todos\/2026-12-20-寄樣品\.md/);
+  assert.match(p, /## 處理紀錄/);
+  assert.match(p, /waiting/);
+  assert.match(p, /closed/);
+});
+
+test('一句話建立的 prompt：帶今天日期與星期、既有標籤', () => {
+  const p = t.parsePrompt({ now: new Date(2026, 11, 20), tags: ['PCB', '板廠'] });
+  assert.match(p, /今天是 2026-12-20（星期日）/);
+  assert.match(p, /既有標籤：PCB, 板廠/);
+  assert.match(t.parsePrompt({ now: NOW }), /既有標籤：（無）/);
+});
+
+test('一句話建立的 schema：類型只能選設定的清單或空字串', () => {
+  const schema = t.parseSchema(['採購申請', '會議']);
+  assert.deepEqual(schema.properties.category.enum, ['採購申請', '會議', '']);
+  assert.deepEqual(schema.properties.effort.enum, ['easy', 'normal', 'hard']);
+  assert.equal(schema.additionalProperties, false);
+});
+
+test('一句話建立的結果檢查：不合規則的值清空或改成預設', () => {
+  const cats = ['採購申請', '聯絡回報'];
+  assert.deepEqual(t.normalizeParsed({
+    title: ' 確認交期 ', assignee: '王經理', due: '2026-12-23', effort: 'Hard', category: '聯絡回報', tags: ['PCB', ' 板廠 ', 'PCB', ''],
+  }, cats), { title: '確認交期', assignee: '王經理', due: '2026-12-23', effort: 'hard', category: '聯絡回報', tags: ['PCB', '板廠'] });
+  assert.deepEqual(t.normalizeParsed({ title: 'x', due: '下週三', effort: 'big', category: '亂寫', tags: 'PCB' }, cats),
+    { title: 'x', assignee: '', due: '', effort: 'normal', category: '', tags: [] });
+  assert.equal(t.normalizeParsed({ due: 'on-request' }, cats).due, 'on-request');
 });
 
 test('Done 列表：完成與取消的，最近結束的在前', () => {

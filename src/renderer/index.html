@@ -13,10 +13,12 @@
     <header class="panel-header">
       <h1>Projects</h1>
       <span class="spacer"></span>
+      <button id="open-todos" title="所有專案的待辦">Todos</button>
       <button id="open-settings" title="Keel 的設定">Settings</button>
       <button id="refresh-projects" title="重新讀取專案清單">Refresh</button>
       <button id="add-project" class="primary">Add Project</button>
     </header>
+    <div id="reminders" class="hidden"></div>
     <div id="project-list"></div>
   </section>
 
@@ -29,10 +31,24 @@
     <div id="settings-body"></div>
   </section>
 
+  <!-- Todo 頁面：所有專案（含統一 Todo 專案）的待辦 -->
+  <section id="todo-view" class="view hidden">
+    <header class="panel-header">
+      <button id="todo-back">← Back</button>
+      <h1>Todos</h1>
+      <span class="spacer"></span>
+      <button id="todo-settings" title="Todo 的設定（統一 Todo 專案、類型清單）">Settings</button>
+      <button id="todo-refresh" title="重新讀取待辦">Refresh</button>
+      <button id="todo-new" class="primary">New Todo</button>
+    </header>
+    <div id="todo-body"></div>
+  </section>
+
   <!-- Session 畫面：左側 Sidebar ＋ Toolbar ＋ Terminal ＋ Composer -->
   <section id="session-view" class="view hidden">
     <aside id="sidebar">
       <button id="back-to-panel" class="sidebar-home">← Projects</button>
+      <button id="sidebar-todos" class="sidebar-home sidebar-link">Todos</button>
       <div class="sidebar-title">Open Projects</div>
       <ul id="open-projects"></ul>
     </aside>

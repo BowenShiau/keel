@@ -137,7 +137,17 @@ function createTodo(projectDir, fields) {
   return name;
 }
 
-// 改 frontmatter 欄位；狀態變成完成／取消時記下 closed，改回進行中就清掉。檔名不跟著標題改
+// 整段改寫「## 說明」；沒有這段就插在「## 處理紀錄」前面
+function setDescription(body, description) {
+  description = String(description || '').trim();
+  const block = `## 說明\n\n${description ? `${description}\n\n` : ''}`;
+  const re = /^## 說明[ \t]*\r?\n[\s\S]*?(?=^## |(?![\s\S]))/m;
+  if (re.test(body)) return body.replace(re, () => block);
+  const at = body.search(/^## 處理紀錄/m);
+  return at < 0 ? `${body.trimEnd()}\n\n${block}` : body.slice(0, at) + block + body.slice(at);
+}
+
+// 改 frontmatter 欄位（description 改「## 說明」段）；狀態變成完成／取消時記下 closed，改回進行中就清掉。檔名不跟著標題改
 function updateTodo(projectDir, name, fields) {
   check(fields);
   const file = todoFile(projectDir, name);
@@ -152,7 +162,9 @@ function updateTodo(projectDir, name, fields) {
   }
   for (const [k, v] of Object.entries(values)) if (FIELDS.includes(k)) setField(doc, k, v);
   const front = `---\n${doc.toString(TO_STRING).trimEnd()}\n---\n`;
-  fs.writeFileSync(file, fm ? front + text.slice(fm[0].length) : `${front}\n${text}`);
+  let body = fm ? text.slice(fm[0].length) : `\n${text}`;
+  if ('description' in fields) body = setDescription(body, fields.description);
+  fs.writeFileSync(file, front + body);
 }
 
 // 在「## 處理紀錄」最後加一行「- YYYY-MM-DD：內容」
@@ -176,22 +188,24 @@ function addLog(projectDir, name, entry) {
   updateTodo(projectDir, name, {});
 }
 
-// 以 now 那天為準的日期界線：今天、本週日（週一為一週開始）、提醒門檻
+const SOON_DAYS = 7; // 「7 天內到期」：明天到第 7 天
+
+// 以 now 那天為準的日期界線：今天、7 天內的最後一天、提醒門檻
 function bounds(now, remindDays) {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const sunday = new Date(d); sunday.setDate(d.getDate() + ((7 - d.getDay()) % 7));
+  const soon = new Date(d); soon.setDate(d.getDate() + SOON_DAYS);
   const remind = new Date(d); remind.setDate(d.getDate() + remindDays);
-  return { today: dateStr(d), sunday: dateStr(sunday), remind: dateStr(remind) };
+  return { today: dateStr(d), soon: dateStr(soon), remind: dateStr(remind) };
 }
 
 // 進行中、等回覆的待辦依期限分組；完成、取消的不列入（見 Done 列表）
-const GROUPS = ['overdue', 'today', 'thisWeek', 'later', 'report', 'on-request', 'none'];
+const GROUPS = ['overdue', 'today', 'next7Days', 'later', 'report', 'on-request', 'none'];
 function groupKey(todo, b) {
   if (DUE_KINDS.includes(todo.due)) return todo.due;
   if (!DATE.test(todo.due)) return 'none';
   if (todo.due < b.today) return 'overdue';
   if (todo.due === b.today) return 'today';
-  return todo.due <= b.sunday ? 'thisWeek' : 'later';
+  return todo.due <= b.soon ? 'next7Days' : 'later';
 }
 
 function groupByDue(todos, now = new Date()) {
@@ -201,11 +215,11 @@ function groupByDue(todos, now = new Date()) {
   return groups;
 }
 
-// 統計列：總數（進行中＋等回覆）、逾期、本週到期（今天到本週日）
+// 統計列：總數（進行中＋等回覆）、逾期、7 天內到期（今天到第 7 天）
 function summarize(todos, now = new Date()) {
   const g = groupByDue(todos, now);
   const total = GROUPS.reduce((n, k) => n + g[k].length, 0);
-  return { total, overdue: g.overdue.length, thisWeek: g.today.length + g.thisWeek.length };
+  return { total, overdue: g.overdue.length, dueSoon: g.today.length + g.next7Days.length };
 }
 
 // 期限提醒：逾期，或 remindDays 天內到期
@@ -220,8 +234,67 @@ function doneTodos(todos) {
     .sort((a, b) => (b.closed || b.updated).localeCompare(a.closed || a.updated) || a.name.localeCompare(b.name));
 }
 
+// ---- 一句話建立：Keel 用 claude -p 把一句話拆成欄位（呼叫在 main.js），這裡放 prompt、schema 與結果檢查 ----
+// 專案／Task 不交給 Claude（預設統一 Todo 專案，使用者在表單選）；說明直接放原句
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+function parseSchema(categories) {
+  return {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      assignee: { type: 'string' },
+      due: { type: 'string' },
+      effort: { type: 'string', enum: EFFORTS },
+      category: { type: 'string', enum: [...categories, ''] },
+      tags: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['title', 'assignee', 'due', 'effort', 'category', 'tags'],
+    additionalProperties: false,
+  };
+}
+
+function parsePrompt({ now = new Date(), tags = [] } = {}) {
+  return [
+    '把使用者的一句話拆成待辦欄位，只輸出結構化結果。',
+    `今天是 ${dateStr(now)}（星期${WEEKDAYS[now.getDay()]}），一週從星期一開始；「下週三」＝下一個星期一開始那週的星期三。`,
+    '- title：簡短的動作句，20 字以內。',
+    '- assignee：交辦這件事的人（例：「王經理說…」→ 王經理）；只是「有人問起再做」裡的那個人不算交辦人；沒提到就空字串。',
+    '- due：日期換算成 YYYY-MM-DD；「做完回報」類 → report；「有人問起再做」類 → on-request；沒提到 → 空字串。',
+    '- effort：easy 簡單、normal 普通、hard 麻煩（「有點麻煩」「很花時間」→ hard）；沒提到 → normal。',
+    '- category：從清單選最符合的動作類型；都不符合就空字串。',
+    `- tags：主題與關鍵字（零件、廠商、板子編號…）2–4 個；既有標籤：${tags.length ? tags.join(', ') : '（無）'}。意思相同時一定用既有標籤，不要造同義詞。`,
+  ].join('\n');
+}
+
+// Claude 的結果再檢查一次：schema 的 format 不強制、enum 大小寫可能不同；不合的清空
+function normalizeParsed(data, categories) {
+  const s = (v) => (v == null ? '' : String(v).trim());
+  const due = s(data.due);
+  const effort = s(data.effort).toLowerCase();
+  const category = s(data.category);
+  return {
+    title: s(data.title),
+    assignee: s(data.assignee),
+    due: DATE.test(due) || DUE_KINDS.includes(due) ? due : '',
+    effort: EFFORTS.includes(effort) ? effort : 'normal',
+    category: categories.includes(category) ? category : '',
+    tags: [...new Set((Array.isArray(data.tags) ? data.tags : []).map(s).filter(Boolean))],
+  };
+}
+
+// 從待辦開 session 時的初始 prompt：讀待辦檔、處理紀錄與狀態照待辦檔格式寫回
+function sessionPrompt(name) {
+  return [
+    `這次要處理待辦 todos/${name}.md：先讀它，用三行以內說明要做什麼、目前進度與下一步。`,
+    '處理過程的重點以「- YYYY-MM-DD：內容」加在該檔「## 處理紀錄」最後；',
+    '等對方回覆時把 frontmatter 的 status 改成 waiting，做完改成 done 並把 closed 填今天日期，同時更新 updated。',
+  ].join('');
+}
+
 module.exports = {
   STATUSES, EFFORTS, DUE_KINDS, GROUPS,
   todosDir, parseTodo, readTodos, readAllTodos, createTodo, updateTodo, addLog,
-  groupByDue, summarize, reminders, doneTodos,
+  groupByDue, summarize, reminders, doneTodos, sessionPrompt,
+  parseSchema, parsePrompt, normalizeParsed,
 };
