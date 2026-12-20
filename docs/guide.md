@@ -245,7 +245,7 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | 開 session 處理 | 屬於 Task 的按 `Open Session`；沒有 Task 的按 `New Session`（未歸類）或 `Make Task`（用標題建 Task、說明當目標）。Claude 會先讀待辦檔，處理重點寫回處理紀錄、等回覆改 `waiting`、做完改 `done` |
 
 - 「一句話」是在背景執行你本機的 `claude -p`（Haiku），**只用你自己的訂閱登入**：Keel 呼叫時移除 `ANTHROPIC_API_KEY`，用量算進訂閱額度，不另外計費；也不會把你的 `CLAUDE.md` 送出去。
-- 統一 Todo 專案還沒設定時，Todo 頁面上方會提示，可直接 `Choose Folder`。
+- 統一 Todo 專案還沒設定時，Todo 頁面上方會提示，可直接 `Use Default`（`文件\Keel Todo`）或 `Choose Folder`。
 - Claude 在 session 裡改了待辦檔，Todo 頁面不會自動更新，按 `Refresh`。
 - 不需要 session 的提醒類（採購、申請料號…）不按 session 按鈕即可。
 
@@ -256,7 +256,7 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | 區塊 | 項目 |
 |---|---|
 | General | 期限提醒天數（預設 3）：右側面板的 `Reminders` 列出逾期與這麼多天內到期的項目 |
-| Todo | 統一 Todo 專案（`Choose Folder`；資料夾沒有 `CLAUDE.md` 時 Keel 建一份並加進 Project Panel）；類型清單（一行一個，`New Todo` 的下拉選單與一句話建立都只用這份） |
+| Todo | 統一 Todo 專案：`Use Default` 使用預設位置 `文件\Keel Todo`（Keel 更新時不會被刪），或 `Choose Folder` 自己選（資料夾沒有 `CLAUDE.md` 時 Keel 建一份並加進 Project Panel）；類型清單（一行一個，`New Todo` 的下拉選單與一句話建立都只用這份） |
 
 ### 把資訊交給其他 session
 

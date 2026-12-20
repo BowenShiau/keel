@@ -259,6 +259,12 @@ async function renderSettings(section) {
     if (!r.ok) { todoNote.show(r.error, true); return; }
     await renderSettings('todo');
   };
+  const useDefault = async () => {
+    const r = await keel.useDefaultTodoProject();
+    if (!r.ok) { todoNote.show(r.error, true); return; }
+    await renderSettings('todo');
+  };
+  const isDefault = !!s.todo.project && sameDir(s.todo.project, s.todoDefault);
   const clear = async () => {
     if (!confirm('清除統一 Todo 專案的設定？資料夾與裡面的待辦不會刪除。')) return;
     await keel.updateSettings({ todo: { project: '' } });
@@ -270,7 +276,7 @@ async function renderSettings(section) {
     el('h2', {}, 'General', generalNote),
     el('div', { className: 'settings-grid' },
       el('label', { textContent: '期限提醒天數' }),
-      el('div', {}, days, el('div', { className: 'muted settings-help', textContent: 'Project Panel 的期限提醒列出逾期，以及這麼多天內到期的項目（Todo，之後含 Schedule）。' }))));
+      el('div', {}, days, el('div', { className: 'muted settings-help', textContent: '右側面板的 Reminders 列出逾期，以及這麼多天內到期的項目（Todo，之後含 Schedule）。' }))));
   const todo = el('section', { className: 'settings-section', id: 'settings-todo' },
     el('h2', {}, 'Todo', todoNote),
     el('div', { className: 'settings-grid' },
@@ -278,10 +284,11 @@ async function renderSettings(section) {
       el('div', {},
         el('div', { className: 'settings-row' },
           el('span', { className: project ? 'settings-path' : 'muted', textContent: project || '尚未設定', title: project }),
+          isDefault && s.todoProjectOk ? null : button('Use Default', useDefault, { className: project ? '' : 'primary', title: `使用預設位置：${s.todoDefault}` }),
           button(project ? 'Change Folder' : 'Choose Folder', pick),
           project ? button('Clear', clear) : null),
         project && !s.todoProjectOk ? el('div', { className: 'badge warn', textContent: '資料夾或其中的 CLAUDE.md 不見了，請重新選擇' }) : null,
-        el('div', { className: 'muted settings-help', textContent: '放不屬於任何專案的待辦。選的資料夾沒有 CLAUDE.md 時，Keel 會建一份並加進 Project Panel。' })),
+        el('div', { className: 'muted settings-help', textContent: `放不屬於任何專案的待辦。Use Default 使用預設位置 ${s.todoDefault}（Windows 的「文件」底下，Keel 更新時不會被刪）；想放別處就按 ${project ? 'Change Folder' : 'Choose Folder'} 自己選。資料夾沒有 CLAUDE.md 時，Keel 會建一份並加進 Project Panel。` })),
       el('label', { textContent: '類型' }),
       el('div', {}, categories, el('div', { className: 'muted settings-help', textContent: '一行一個。New Todo 的類型下拉選單用這份清單；刪掉的類型不影響既有待辦。' }))));
   body.replaceChildren(general, todo);
@@ -378,13 +385,18 @@ async function renderTodos() {
 
   // 統一 Todo 專案還沒設定（或資料夾不見）：一直提示到設定好為止
   const notice = d.todoProjectOk ? null : el('div', { className: 'lf-notice todo-notice' },
-    el('span', { textContent: '還沒設定統一 Todo 專案：不屬於任何專案的待辦會放在那裡。選一個資料夾建立（沒有 CLAUDE.md 時 Keel 會建一份並加進 Project Panel）。' }),
+    el('span', { textContent: `還沒設定統一 Todo 專案：不屬於任何專案的待辦會放在那裡。Use Default 使用預設位置 ${d.todoDefault}，或按 Choose Folder 自己選（沒有 CLAUDE.md 時 Keel 會建一份並加進 Project Panel）。` }),
     el('span', { className: 'spacer' }),
+    button('Use Default', async () => {
+      const r = await keel.useDefaultTodoProject();
+      if (!r.ok) alert(r.error);
+      rerender();
+    }, { className: 'primary', title: d.todoDefault }),
     button('Choose Folder', async () => {
       const r = await keel.pickTodoProject();
       if (r && !r.ok) alert(r.error);
       rerender();
-    }, { className: 'primary' }));
+    }));
 
   const stat = (label, n, cls = '') => el('div', { className: `todo-stat ${cls}` },
     el('div', { className: 'todo-stat-n', textContent: n }), el('div', { className: 'todo-stat-label', textContent: label }));

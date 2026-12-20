@@ -80,9 +80,11 @@ ipcMain.handle('projects:remove', (_e, dir) => {
 
 // ---- 設定：Settings 頁面寫入 <userData>/settings.json，各功能只讀它 ----
 // todoProjectOk：統一 Todo 專案已設定且資料夾還在（不在就要再提示）
+// 統一 Todo 專案的預設位置：Windows「文件」底下的 Keel Todo（不在安裝資料夾，安裝腳本更新時會整個刪掉安裝資料夾）
+const defaultTodoProject = () => path.join(app.getPath('documents'), 'Keel Todo');
 const settingsView = () => {
   const s = settings.get();
-  return { ...s, todoProjectOk: !!s.todo.project && fs.existsSync(path.join(s.todo.project, 'CLAUDE.md')) };
+  return { ...s, todoProjectOk: !!s.todo.project && fs.existsSync(path.join(s.todo.project, 'CLAUDE.md')), todoDefault: defaultTodoProject() };
 };
 ipcMain.handle('settings:get', () => settingsView());
 ipcMain.handle('settings:update', (_e, patch) => {
@@ -93,12 +95,9 @@ ipcMain.handle('settings:update', (_e, patch) => {
     return { ok: false, error: err.message, settings: settingsView() };
   }
 });
-// 選統一 Todo 專案的資料夾：沒有 CLAUDE.md 就建一份，並加進 Project Panel
-ipcMain.handle('settings:pickTodoProject', async () => {
-  const r = await dialog.showOpenDialog(win, { title: '選擇統一 Todo 專案的資料夾', properties: ['openDirectory', 'createDirectory'] });
-  if (r.canceled || !r.filePaths[0]) return null;
+// 設定統一 Todo 專案：沒有 CLAUDE.md 就建一份，並加進 Project Panel
+function setTodoProject(dir) {
   try {
-    const dir = r.filePaths[0];
     const created = prepareTodoProject(dir, rules.applyRules);
     store.add(dir);
     settings.update({ todo: { project: dir } });
@@ -106,6 +105,21 @@ ipcMain.handle('settings:pickTodoProject', async () => {
   } catch (err) {
     return { ok: false, error: err.message };
   }
+}
+ipcMain.handle('settings:pickTodoProject', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '選擇統一 Todo 專案的資料夾', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return setTodoProject(r.filePaths[0]);
+});
+// Use Default：用「文件\Keel Todo」，資料夾不存在就建立
+ipcMain.handle('settings:useDefaultTodoProject', () => {
+  const dir = defaultTodoProject();
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (err) {
+    return { ok: false, error: `無法建立 ${dir}：${err.message}` };
+  }
+  return setTodoProject(dir);
 });
 
 // ---- Todo：Project Panel 的專案 ＋ 統一 Todo 專案的 todos/ ----
@@ -220,6 +234,7 @@ ipcMain.handle('todos:list', () => {
     projects,
     todoProject,
     todoProjectOk: view.todoProjectOk,
+    todoDefault: view.todoDefault,
     categories: view.todo.categories,
   };
 });

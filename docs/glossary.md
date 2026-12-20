@@ -252,7 +252,7 @@ updated: 2026-12-18
 
 - **存放**：屬於專案（或專案的某個 Task）→ `<專案>/todos/`；不屬於既有專案的 → 統一的 Todo 專案（一個一般的 Keel 專案，有 `CLAUDE.md`，位置由使用者在設定指定），包含不需要 session 的提醒類（採購、申請料號…）與需要 session 但不屬於既有專案的；session 在那裡管理、Wiki 也搜得到。專案／Task 由使用者在表單選，預設統一 Todo 專案；「一句話建立」（D13）不猜專案。Todo 頁面集中列出所有專案的待辦。
 - **頁面**：Todo 頁面是獨立頁面，從 Sidebar／Project Panel 進入，列出所有專案的待辦；Project View 另有該專案的 Todo 區塊。統一 Todo 專案位置、類型清單、提醒天數都讀 `Settings` 的設定檔（2026-12-20 定案）。
-- **統一 Todo 專案的設定**：在 `Settings` 的 `Todo` 區塊選資料夾；資料夾沒有 `CLAUDE.md` 時 Keel 建一份（用途說明 ＋ Keel 規則）並加進 Project Panel，已有就不動。**還沒設定（或資料夾、`CLAUDE.md` 不見了）時，進 Todo 頁面就顯示通知**請使用者建立，設定好就不再顯示。
+- **統一 Todo 專案的設定**：在 `Settings` 的 `Todo` 區塊按 `Use Default` 使用**預設位置 `文件\Keel Todo`**（Windows 使用者的「文件」資料夾，由 Electron 的 `app.getPath('documents')` 取得，不寫死帳號；不放安裝資料夾，因為 `scripts/install.ps1` 更新時會整個刪掉安裝資料夾，用原始碼執行時安裝資料夾又是 keel repo），或按 `Choose Folder` 自己選；資料夾沒有 `CLAUDE.md` 時 Keel 建一份（用途說明 ＋ Keel 規則）並加進 Project Panel，已有就不動。**還沒設定（或資料夾、`CLAUDE.md` 不見了）時，進 Todo 頁面就顯示通知**（`Use Default`／`Choose Folder`），設定好就不再顯示。
 - **欄位**：標題、交辦人、建立日期、期限（日期／做完回報，可留空）、份量（簡單／普通／麻煩）、類型、專案／Task（選填）、標籤、狀態、處理紀錄、附件資料夾（選用）、連結（外部資料夾、檔案、網址，選用）。
 - **分類分三個欄位**，各回答一個問題：
   - 類型（使用者下拉單選）＝要做哪種動作：設計開發、檢測驗證、故障排除、採購申請、聯絡回報、交付、文件、會議。清單只能在設定裡改。

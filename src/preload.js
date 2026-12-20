@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('keel', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   pickTodoProject: () => ipcRenderer.invoke('settings:pickTodoProject'),
+  useDefaultTodoProject: () => ipcRenderer.invoke('settings:useDefaultTodoProject'),
   onOpenSettings: (fn) => ipcRenderer.on('menu:settings', () => fn()),
 
   listTodos: () => ipcRenderer.invoke('todos:list'),
