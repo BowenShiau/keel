@@ -61,3 +61,21 @@ test('規則內容：先讀 _index、目標不自行修改、session 標題格�
   assert.ok(r.RULES_BLOCK.includes('`## 目標` 由使用者決定'));
   assert.ok(r.RULES_BLOCK.includes('· session <UUID> · <一句話說明'));
 });
+
+test('規則版本：開始標記帶目前版本號；沒有版本號的舊規則（0.2.0 以前）算舊版', (ctx) => {
+  assert.ok(r.RULES_BLOCK.startsWith(`<!-- keel:start v${r.RULES_VERSION}（`));
+  const v1 = '<!-- keel:start（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->\n## 舊規則\n<!-- keel:end -->';
+  const p = tmpProject(`# 專案\n\n${v1}\n`);
+  ctx.after(p.cleanup);
+  assert.equal(r.rulesStatus(p.dir), 'outdated');
+});
+
+test('規則是較新版 Keel 寫的 → newer；這版拒絕覆寫，檔案不動', (ctx) => {
+  const newer = `<!-- keel:start v${r.RULES_VERSION + 1}（未來版本） -->\n## 新規則\n<!-- keel:end -->`;
+  const original = `# 專案\n\n${newer}\n`;
+  const p = tmpProject(original);
+  ctx.after(p.cleanup);
+  assert.equal(r.rulesStatus(p.dir), 'newer');
+  assert.throws(() => r.applyRules(p.dir), /較新版/);
+  assert.equal(p.read(), original);
+});

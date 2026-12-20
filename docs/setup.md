@@ -18,6 +18,7 @@
 | 程式 | 用途 | 安裝方式 | 驗證過的版本 |
 |---|---|---|---|
 | GitHub CLI（`gh`） | 從命令列建立 repo、發 Release；`gh auth setup-git` 讓 git push 用同一組登入 | `winget install --id GitHub.cli -e`，再執行 `gh auth login` | 2.108.0 |
+| cloudflared | 遠端操作（`Remote`，規劃中）：用 Cloudflare Quick Tunnel 讓手機或其他電腦的瀏覽器連進 session，不需要 Cloudflare 帳號。Apache-2.0 | `winget install --id Cloudflare.cloudflared -e` | 待安裝（查證時最新 2026.12.2） |
 
 ## 專案套件（npm）
 

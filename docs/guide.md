@@ -194,7 +194,7 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | `Update CLAUDE.md` | 規則改版時出現，只改寫標記之間 |
 | `Don't Ask Again` | 這個專案不再提示（目前沒有介面可以取消，要改 `projects.json` 的 `noRules`） |
 
-規則用 `<!-- keel:start … -->`／`<!-- keel:end -->` 包住，Keel 只動這兩個標記之間。目的是讓**不透過 Keel、直接開 `claude`** 時，Claude 也知道要讀 `tasks/_index.md`、照格式寫進度檔。想停用就把整段刪掉。
+規則用 `<!-- keel:start … -->`／`<!-- keel:end -->` 包住，Keel 只動這兩個標記之間。目的是讓**不透過 Keel、直接開 `claude`** 時，Claude 也知道要讀 `tasks/_index.md`、照格式寫進度檔。想停用就把整段刪掉。開始標記帶規則版本號（例如 `v2`）：專案裡的規則比你用的 Keel 新時，提示列只會建議更新 Keel，不會提供覆寫。
 
 ### 關聯資料夾
 

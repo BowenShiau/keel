@@ -23,6 +23,10 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 變更
 - **進度檔格式更新**（為之後的 Wiki 搜尋做準備）：新建的 Task 檔 frontmatter 多了 `type: task` 與 `created`；Claude 寫紀錄時在每天第一筆前加 `#### 日期` 小標題，每筆以「做了什麼／決定／結論／驗證／參考」開頭，「決定」附理由與考慮過的方案；session 中產出的分析文件加上 `type: doc` 的 frontmatter。Project View 展開紀錄時，日期小標題顯示成小標。
 - 既有專案會在 Project View 出現 `Update CLAUDE.md`，按下後套用新規則。
+- **Keel 規則加上版本號**：`CLAUDE.md` 裡的規則開頭標記帶版本號。用舊版 Keel 打開被新版更新過的專案時，不再提示 `Update CLAUDE.md`（那會把規則降回舊版），改成提示「建議更新 Keel」。
+
+### 注意
+- 從這版退回 0.2.0 時：0.2.0 沒有版本判斷，會對新規則顯示 `Update CLAUDE.md`，**不要按**，否則規則會改回舊格式；0.2.0 也會把紀錄裡的 `#### 日期` 照字面顯示。
 
 ## [0.2.0] - 2026-12-19
 

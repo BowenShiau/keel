@@ -11,6 +11,7 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 | Node.js（LTS） | 執行 Keel | `winget install --id OpenJS.NodeJS.LTS -e` |
 | Claude Code | Keel 的每個 session 都是在跑 `claude` | `winget install --id Anthropic.ClaudeCode -e` |
 | VS Code（選用） | 只有 `Open File` 按鈕會用到 | [code.visualstudio.com](https://code.visualstudio.com/) |
+| cloudflared（選用，規劃中的功能） | 遠端操作 `Remote`：用手機或其他電腦的瀏覽器操作 session。注意：傳輸經過 Cloudflare，Cloudflare 技術上看得到 session 內容 | `winget install --id Cloudflare.cloudflared -e` |
 
 裝完後：
 1. 關掉 PowerShell，**開一個新的 PowerShell 視窗**（才找得到剛裝的 `node`、`claude`）。

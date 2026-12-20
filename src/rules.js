@@ -3,9 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const START = '<!-- keel:start（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->';
+// 規則版本：BODY 有任何改動就 +1。開始標記帶版本號，讓 Keel 分得出專案裡的規則比自己舊還是新；
+// 沒有版本號的是 v1（0.2.0 以前）
+const VERSION = 2;
+const START = `<!-- keel:start v${VERSION}（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->`;
 const END = '<!-- keel:end -->';
 const BLOCK_RE = /<!-- keel:start[^\n]*-->[\s\S]*?<!-- keel:end -->/;
+const blockVersion = (block) => Number(block.match(/^<!-- keel:start v(\d+)/)?.[1] ?? 1);
 
 const BODY = [
   '## Keel：Task 與進度檔',
@@ -24,7 +28,8 @@ const BODY = [
 const BLOCK = `${START}\n${BODY}\n${END}`;
 const claudeMd = (dir) => path.join(dir, 'CLAUDE.md');
 
-// missing-file：沒有 CLAUDE.md；missing：有 CLAUDE.md 但沒有 Keel 規則；outdated：規則是舊版；ok
+// missing-file：沒有 CLAUDE.md；missing：有 CLAUDE.md 但沒有 Keel 規則；outdated：規則是舊版；
+// newer：規則是較新版 Keel 寫的（不能用這版覆寫，否則會降版）；ok
 function rulesStatus(dir) {
   let text;
   try {
@@ -34,11 +39,15 @@ function rulesStatus(dir) {
   }
   const m = text.match(BLOCK_RE);
   if (!m) return 'missing';
+  const version = blockVersion(m[0]);
+  if (version > VERSION) return 'newer';
+  if (version < VERSION) return 'outdated';
   return m[0].replace(/\r\n/g, '\n') === BLOCK ? 'ok' : 'outdated';
 }
 
 // 有舊版就原地改寫；沒有就加在檔尾；沒有 CLAUDE.md 就建立一個只有這段的檔案
 function applyRules(dir) {
+  if (rulesStatus(dir) === 'newer') throw new Error('CLAUDE.md 的 Keel 規則是較新版 Keel 寫的，請更新 Keel，不要用這版覆寫');
   const file = claudeMd(dir);
   let text = '';
   try { text = fs.readFileSync(file, 'utf8'); } catch { /* 沒有 CLAUDE.md */ }
@@ -49,4 +58,4 @@ function applyRules(dir) {
   fs.writeFileSync(file, text);
 }
 
-module.exports = { rulesStatus, applyRules, RULES_BLOCK: BLOCK };
+module.exports = { rulesStatus, applyRules, RULES_BLOCK: BLOCK, RULES_VERSION: VERSION };

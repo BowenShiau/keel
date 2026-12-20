@@ -997,6 +997,12 @@ const rulesPreview = new Set(); // 展開規則內容的專案路徑
 
 function rulesBanner(project, rules, rerender) {
   if (rules.state === 'ok' || (rules.skipped && rules.state !== 'outdated')) return null;
+  // 較新版 Keel 寫的規則：只提示更新 Keel，不提供覆寫（會降版）
+  if (rules.state === 'newer') {
+    return el('div', { className: 'rules-banner' },
+      el('div', { className: 'rules-banner-row' },
+        el('span', { className: 'rules-banner-text', textContent: '這個專案的 CLAUDE.md 是較新版 Keel 寫的規則。建議更新 Keel；這版不會改動它。' })));
+  }
   const text = {
     'missing': 'CLAUDE.md 還沒有 Keel 規則。加入後，不透過 Keel、直接開 claude 時，Claude 也會先讀 tasks/ 的進度檔並照格式寫紀錄。',
     'missing-file': '這個專案沒有 CLAUDE.md。加入 Keel 規則會建立一個只含這段規則的 CLAUDE.md。',
