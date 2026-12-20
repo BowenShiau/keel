@@ -108,3 +108,4 @@ updated: 2026-12-20
 - 結論（回答使用者）：搜尋列的 `All Assignees` 是依「交辦人」欄位篩選；Claude 提議可改成較直白的名稱，使用者未要求更改，維持原樣。
 - 做了什麼：使用者在 keel 專案測試時建立的待辦 `todos/2026-12-20-Keel V0.3 更新.md`（歸在 Task「遠端操作」）依使用者決定保留並 commit（beb53ba），確認內容沒有個人資訊。
 - 做了什麼：End Session。Task 維持 Done；下一步不在本 Task：依 README 的開發順序（Todo → 遠端操作 → Schedule → Wiki）接著做 Task「遠端操作」（目前 Paused，等 Todo 完成才開始），Schedule 完成時再回頭把期限併入右側面板的 `Reminders`。
+- 結論（回答使用者「一段時間後怎麼回顧」）：① `Done` 分頁選期間（本月、上月、近三個月、今年、全部）看完成／取消數與各類型統計，可再依類型、交辦人、標籤篩選；② Search 同時找進行中與已結束、可輸入年月（例 `2026-03`），點標籤看同主題；③ 展開待辦看依日期的處理紀錄、`Open File`、`Attachments`；④ Keel 之外可用 VS Code 全文搜尋各 `todos/`、git 歷史；⑤ 之後的 Wiki 可直接問。目前沒有匯出／回顧摘要、期間不能自訂起訖；需要時可加「請 Claude 依期間寫回顧摘要」。
