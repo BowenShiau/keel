@@ -11,6 +11,7 @@ const pkg = require('../package.json');
 const tasks = require('./tasks');
 const rules = require('./rules');
 const linked = require('./linked');
+const { SettingsStore, prepareTodoProject } = require('./settings');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
 function findClaude() {
@@ -24,6 +25,7 @@ const CLAUDE = findClaude();
 
 let win = null;
 let store = null;
+let settings = null;
 const sessions = new Map(); // session id → pty
 let nextId = 1;
 
@@ -70,6 +72,36 @@ ipcMain.handle('projects:add', async () => {
 ipcMain.handle('projects:remove', (_e, dir) => {
   tasks.unwatchTasks(dir);
   return store.remove(dir);
+});
+
+// ---- 設定：Settings 頁面寫入 <userData>/settings.json，各功能只讀它 ----
+// todoProjectOk：統一 Todo 專案已設定且資料夾還在（不在就要再提示）
+const settingsView = () => {
+  const s = settings.get();
+  return { ...s, todoProjectOk: !!s.todo.project && fs.existsSync(path.join(s.todo.project, 'CLAUDE.md')) };
+};
+ipcMain.handle('settings:get', () => settingsView());
+ipcMain.handle('settings:update', (_e, patch) => {
+  try {
+    settings.update(patch);
+    return { ok: true, settings: settingsView() };
+  } catch (err) {
+    return { ok: false, error: err.message, settings: settingsView() };
+  }
+});
+// 選統一 Todo 專案的資料夾：沒有 CLAUDE.md 就建一份，並加進 Project Panel
+ipcMain.handle('settings:pickTodoProject', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '選擇統一 Todo 專案的資料夾', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  try {
+    const dir = r.filePaths[0];
+    const created = prepareTodoProject(dir, rules.applyRules);
+    store.add(dir);
+    settings.update({ todo: { project: dir } });
+    return { ok: true, created, settings: settingsView() };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 // ---- Task ----
@@ -259,6 +291,7 @@ ipcMain.handle('folder:reveal', (_e, dir) => shell.openPath(dir));
 
 app.whenReady().then(() => {
   store = new ProjectStore(path.join(app.getPath('userData'), 'projects.json'));
+  settings = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'));
   createMenu();
   createWindow();
 });

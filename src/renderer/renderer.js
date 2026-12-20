@@ -52,12 +52,14 @@ function button(text, onClick, props = {}) {
 
 function showPanel() {
   $('session-view').classList.add('hidden');
+  $('settings-view').classList.add('hidden');
   $('panel-view').classList.remove('hidden');
   renderProjects();
 }
 
 function showSessions() {
   $('panel-view').classList.add('hidden');
+  $('settings-view').classList.add('hidden');
   $('session-view').classList.remove('hidden');
 }
 
@@ -109,6 +111,103 @@ async function renderProjects() {
     list.append(card);
   }
 }
+
+// ---------------- Settings ----------------
+// 一個頁面分功能區塊（General、Todo…）；改了馬上寫回設定檔，沒有 Save 按鈕。
+// section：要捲到的區塊（例：從 Todo 頁面按 Settings 時傳 'todo'）
+let settingsReturn = null; // 按 Back 回到哪個畫面
+
+function showSettings(section) {
+  const from = ['panel-view', 'session-view'].find((id) => !$(id).classList.contains('hidden'));
+  if (from) settingsReturn = from;
+  $('panel-view').classList.add('hidden');
+  $('session-view').classList.add('hidden');
+  $('settings-view').classList.remove('hidden');
+  renderSettings(section);
+}
+
+function closeSettings() {
+  if (settingsReturn === 'session-view') {
+    showSessions();
+    refitActive();
+  } else {
+    showPanel();
+  }
+}
+
+// 區塊標題旁的訊息：Saved 或錯誤
+function settingsNote() {
+  const note = el('span', { className: 'settings-note' });
+  note.show = (msg, error) => {
+    note.textContent = msg;
+    note.classList.toggle('error', !!error);
+    clearTimeout(note.t);
+    if (!error) note.t = setTimeout(() => (note.textContent = ''), 2000);
+  };
+  return note;
+}
+
+async function saveSettings(patch, note) {
+  const r = await keel.updateSettings(patch);
+  if (r.ok) note.show('Saved');
+  else note.show(r.error, true);
+  return r;
+}
+
+async function renderSettings(section) {
+  const s = await keel.getSettings();
+  const body = $('settings-body');
+
+  const generalNote = settingsNote();
+  const days = el('input', { type: 'number', min: 0, max: 60, value: s.remindDays, className: 'task-input settings-number' });
+  days.addEventListener('change', async () => {
+    const r = await saveSettings({ remindDays: Number(days.value) }, generalNote);
+    if (!r.ok) days.value = r.settings.remindDays;
+  });
+
+  const todoNote = settingsNote();
+  const categories = el('textarea', { className: 'task-input settings-list', value: s.todo.categories.join('\n'), rows: 8 });
+  categories.addEventListener('change', async () => {
+    const r = await saveSettings({ todo: { categories: categories.value.split(/\r?\n/) } }, todoNote);
+    categories.value = r.settings.todo.categories.join('\n'); // 去掉空行與重複
+  });
+  const pick = async () => {
+    const r = await keel.pickTodoProject();
+    if (!r) return;
+    if (!r.ok) { todoNote.show(r.error, true); return; }
+    await renderSettings('todo');
+  };
+  const clear = async () => {
+    if (!confirm('清除統一 Todo 專案的設定？資料夾與裡面的待辦不會刪除。')) return;
+    await keel.updateSettings({ todo: { project: '' } });
+    renderSettings('todo');
+  };
+  const project = s.todo.project;
+
+  const general = el('section', { className: 'settings-section', id: 'settings-general' },
+    el('h2', {}, 'General', generalNote),
+    el('div', { className: 'settings-grid' },
+      el('label', { textContent: '期限提醒天數' }),
+      el('div', {}, days, el('div', { className: 'muted settings-help', textContent: 'Project Panel 的期限提醒列出逾期，以及這麼多天內到期的項目（Todo，之後含 Schedule）。' }))));
+  const todo = el('section', { className: 'settings-section', id: 'settings-todo' },
+    el('h2', {}, 'Todo', todoNote),
+    el('div', { className: 'settings-grid' },
+      el('label', { textContent: '統一 Todo 專案' }),
+      el('div', {},
+        el('div', { className: 'settings-row' },
+          el('span', { className: project ? 'settings-path' : 'muted', textContent: project || '尚未設定', title: project }),
+          button(project ? 'Change Folder' : 'Choose Folder', pick),
+          project ? button('Clear', clear) : null),
+        project && !s.todoProjectOk ? el('div', { className: 'badge warn', textContent: '資料夾或其中的 CLAUDE.md 不見了，請重新選擇' }) : null,
+        el('div', { className: 'muted settings-help', textContent: '放不屬於任何專案的待辦。選的資料夾沒有 CLAUDE.md 時，Keel 會建一份並加進 Project Panel。' })),
+      el('label', { textContent: '類型' }),
+      el('div', {}, categories, el('div', { className: 'muted settings-help', textContent: '一行一個。New Todo 的類型下拉選單用這份清單；刪掉的類型不影響既有待辦。' }))));
+  body.replaceChildren(general, todo);
+  if (section) $(`settings-${section}`)?.scrollIntoView();
+}
+
+$('open-settings').addEventListener('click', () => showSettings());
+$('settings-back').addEventListener('click', closeSettings);
 
 // ---------------- Session 狀態：Working／Needs you ----------------
 // 讀 Claude Code 設定的 terminal 標題（實測行為、文件沒寫，改版可能失效）：

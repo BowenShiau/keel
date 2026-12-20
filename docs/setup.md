@@ -34,6 +34,7 @@ npm start
 | `node-pty` | 在背景開 terminal 執行 `claude` | 1.1.0 |
 | `@xterm/xterm` | 畫面上的 terminal 元件 | 6.0.0 |
 | `@xterm/addon-fit` | 讓 terminal 隨視窗大小調整 | 0.11.0 |
+| `yaml` | 讀寫待辦檔的 frontmatter（清單欄位、保留註解）；Schedule 的 `schedule.yaml` 也會用。`npm install yaml`（2026-12-20） | 2.9.1 |
 
 ### 注意事項
 - **Electron 主程式不會在 `npm install` 時自動下載**（Electron 45.8.1 / npm 11 實測）：要手動執行 `node node_modules/electron/install.js`，下載到 `node_modules/electron/dist/`。

@@ -54,6 +54,7 @@ Project Panel（專案面板）
 | 時程 | Schedule | `New Schedule`、`Add to Schedule`（規劃中） | 專案下的一份時程管理，有自己的名稱（例：PD PCBA 開發）；一個專案可同時有多個。內容：甘特圖（parent task＝專案的 Task；subtask＝甘特圖自己的項目，可連結 0 到多個 session）、milestone、會議紀錄、小報告。時間以起點 T（選一個實際日期）的相對日曆天數安排；有 subtask 的 Task 工期＝subtask 的跨度。放在 `schedules/<名稱>/`，見下方「文件架構」 | 專案管理（與 Project 混淆） |
 | 知識庫 | Wiki | `Add to Wiki`、`Pending`、`Wikify`（規劃中） | 對 Keel 管理的文件提問，回答附出處。分原始紀錄與知識條目兩層，見下方「文件架構」 | — |
 | 待辦 | Todo | `New Todo`（規劃中） | 不需要排時程的零散工作，可屬於專案、專案的 Task，或放在統一的 Todo 專案。見下方「Todo」 | 代辦 |
+| 設定 | Settings | `Settings`、`← Back` | Keel 的設定頁面，**統一一頁、依功能分區塊**（`General`：期限提醒天數；`Todo`：統一 Todo 專案、類型清單；之後加 `Schedule` 等）。從 Project Panel 右上角進入；各功能頁面可放 `Settings` 捷徑，直接捲到自己的區塊（例：Todo 頁面 → `Todo` 區塊）。改了就寫回 `<userData>/settings.json`（沒有 Save 按鈕，不合法的值顯示錯誤並還原）；各功能一律讀這個設定檔，不另存。程式在 `src/settings.js` | 偏好設定、Preferences |
 | 知識條目 | Wiki entry | — | `wiki/` 下一份依主題整理的結論，keel-wiki 格式，`sources` 指回原始紀錄 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 
@@ -246,12 +247,35 @@ updated: 2026-12-18
 不需要排時程的零散工作（聯絡廠商、送請購單、檢查測試異常…）。
 
 - **存放**：屬於專案（或專案的某個 Task）→ `<專案>/todos/`；臨時雜事 → 統一的 Todo 專案（一個一般的 Keel 專案，有 `CLAUDE.md`，位置由使用者在設定指定），session 在那裡管理、Wiki 也搜得到。Todo 頁面集中列出所有專案的待辦。
+- **頁面**：Todo 頁面是獨立頁面，從 Sidebar／Project Panel 進入，列出所有專案的待辦；Project View 另有該專案的 Todo 區塊。統一 Todo 專案位置、類型清單、提醒天數都讀 `Settings` 的設定檔（2026-12-20 定案）。
+- **統一 Todo 專案的設定**：在 `Settings` 的 `Todo` 區塊選資料夾；資料夾沒有 `CLAUDE.md` 時 Keel 建一份（用途說明 ＋ Keel 規則）並加進 Project Panel，已有就不動。**還沒設定（或資料夾、`CLAUDE.md` 不見了）時，進 Todo 頁面就顯示通知**請使用者建立，設定好就不再顯示。
 - **欄位**：標題、交辦人、建立日期、期限（日期／做完回報／被問到再做）、份量（簡單／普通／麻煩）、類型、專案／Task（選填）、標籤、狀態、處理紀錄、附件資料夾（選用）、連結（外部資料夾、檔案、網址，選用）。
 - **分類分三個欄位**，各回答一個問題：
   - 類型（使用者下拉單選）＝要做哪種動作：設計開發、檢測驗證、故障排除、採購申請、聯絡回報、交付、文件、會議。清單只能在設定裡改。
   - 專案／Task（使用者下拉，可空）＝屬於哪個專案。
   - 標籤（Claude 自動產生）＝主題與關鍵字（PCB、廠商名、板子編號…）。優先沿用既有標籤，避免同義詞並存。
-- **狀態**：進行中、等回覆、完成、取消。
+- **狀態**：進行中、等回覆、完成、取消（檔案存 `open`／`waiting`／`done`／`cancelled`，介面顯示 `Open`、`Waiting`、`Done`、`Cancelled`）。份量存 `easy`／`normal`／`hard`（介面 `Easy`、`Normal`、`Hard`）。期限存日期，或 `report`（做完回報）、`on-request`（被問到再做）。
+- **待辦檔**（2026-12-20 定案，讀寫在 `src/todos.js`）：`<專案>/todos/<建立日期>-<標題>.md`，標題中檔名不能用的字元換成空白，同名加 ` (2)`；附件資料夾 `todos/<同檔名>/`（選用）。屬於哪個專案由檔案位置決定，不另外記。frontmatter 用 `yaml` 套件讀寫（保留註解）：
+
+  ```yaml
+  type: todo
+  title: 聯絡板廠確認交期
+  status: open
+  assignee: 王經理       # 交辦人
+  due: 2026-12-25
+  effort: normal
+  category: 採購申請     # 類型，值來自 Settings
+  task: 電路檢查         # 選填
+  tags: [PCB, 板廠]
+  links:                # 選填
+    - https://...
+  created: 2026-12-20
+  updated: 2026-12-20
+  closed:               # 完成或取消的日期（Done 列表排序），改回進行中就清掉
+  ```
+
+  內文兩段：`## 說明`（一句話建立時的原始描述也放這裡）、`## 處理紀錄`（每行 `- YYYY-MM-DD：內容`，新的在後）。
+- **分組**（只列進行中、等回覆）：逾期、今天、本週（到本週日，週一為一週開始）、之後、做完回報、被問到再做、沒期限。統計列的「本週到期」＝今天＋本週。
 - **提醒**：打開 Keel 時 Project Panel 上方顯示「期限提醒」，合併 Todo 與 Schedule（Task／subtask 結束日、milestone）的逾期與 3 天內到期項目（天數可設定）。
 - **Session**：屬於 Task → `Open Session` 在該 Task 開 session；只屬於專案 → 開未歸類 session 或升級成 Task；不屬於專案的提醒型待辦沒有 session 按鈕。
 

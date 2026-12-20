@@ -6,6 +6,12 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### 新增
+- **Settings 頁面**：Project Panel 右上角的 `Settings`。一個頁面依功能分區塊，改了就自動儲存（沒有 Save 按鈕），不合法的值會顯示錯誤並還原。
+  - General：期限提醒天數（預設 3 天）。
+  - Todo：統一 Todo 專案的資料夾（`Choose Folder`；資料夾沒有 `CLAUDE.md` 時 Keel 會建一份並加進 Project Panel），以及待辦類型清單（一行一個）。
+  - Todo 功能本身還在開發中，目前只有設定。
+
 ### 變更
 - **進度檔格式更新**（為之後的 Wiki 搜尋做準備）：新建的 Task 檔 frontmatter 多了 `type: task` 與 `created`；Claude 寫紀錄時在每天第一筆前加 `#### 日期` 小標題，每筆以「做了什麼／決定／結論／驗證／參考」開頭，「決定」附理由與考慮過的方案；session 中產出的分析文件加上 `type: doc` 的 frontmatter。Project View 展開紀錄時，日期小標題顯示成小標。
 - 既有專案會在 Project View 出現 `Update CLAUDE.md`，按下後套用新規則。

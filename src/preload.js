@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld('keel', {
   addProject: () => ipcRenderer.invoke('projects:add'),
   removeProject: (dir) => ipcRenderer.invoke('projects:remove', dir),
 
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
+  pickTodoProject: () => ipcRenderer.invoke('settings:pickTodoProject'),
+
   listTasks: (dir) => ipcRenderer.invoke('tasks:list', dir),
   createTask: (dir, name, goal) => ipcRenderer.invoke('tasks:create', dir, name, goal),
   setTaskGoal: (dir, name, goal) => ipcRenderer.invoke('tasks:setGoal', dir, name, goal),
