@@ -106,3 +106,5 @@ updated: 2026-12-20
 - 驗證：使用者表示 Todo 功能測試起來沒問題（依操作手冊 `tmp/Todo-操作手冊.md`）。
 - 決定（使用者）：Todo 開發到此結束並存檔，Task 改為 Done。
 - 結論（回答使用者）：搜尋列的 `All Assignees` 是依「交辦人」欄位篩選；Claude 提議可改成較直白的名稱，使用者未要求更改，維持原樣。
+- 做了什麼：使用者在 keel 專案測試時建立的待辦 `todos/2026-12-20-Keel V0.3 更新.md`（歸在 Task「遠端操作」）依使用者決定保留並 commit（beb53ba），確認內容沒有個人資訊。
+- 做了什麼：End Session。Task 維持 Done；下一步不在本 Task：依 README 的開發順序（Todo → 遠端操作 → Schedule → Wiki）接著做 Task「遠端操作」（目前 Paused，等 Todo 完成才開始），Schedule 完成時再回頭把期限併入右側面板的 `Reminders`。
