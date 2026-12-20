@@ -82,8 +82,10 @@ function createTask(projectDir, name, goal = '') {
   fs.mkdirSync(tasksDir(projectDir), { recursive: true });
   fs.writeFileSync(file, [
     '---',
+    'type: task',
     'status: Active',
     'summary: ',
+    `created: ${today()}`,
     `updated: ${today()}`,
     '---',
     `# ${name}`,
@@ -188,10 +190,13 @@ function taskPrompt(name, sessionId) {
     '規則：',
     `1. 開始工作前先讀 tasks/${name}.md，了解目標、現況與先前的紀錄。`,
     '2. 「## 目標」由使用者決定，不要自行修改。目標是空的就請使用者說明；使用者說明後，把你整理的目標文字給他確認，確認了才寫進「## 目標」。',
-    `3. 每得出一個結論，就更新進度檔：「## 現況與結論」整段改寫為最新狀態；在「## 紀錄」中標題含 session ${sessionId} 的那一段底下新增條目（做了什麼、結論、參考資料），不要修改其他 session 的紀錄。`,
+    `3. 每得出一個結論，就更新進度檔：「## 現況與結論」整段改寫為最新狀態；在「## 紀錄」中標題含 session ${sessionId} 的那一段底下新增條目，不要修改其他 session 的紀錄。`,
+    '   - 這個 session 底下還沒有今天的「#### YYYY-MM-DD」日期小標題就先加上，再寫條目。',
+    '   - 每筆條目以「做了什麼：」「決定：」「結論：」「驗證：」「參考：」其中之一開頭；「決定：」寫出理由與考慮過的其他方案。',
     `4. 同時把這個 session 的標題改成「### <原本的日期時間> · session ${sessionId} · <一句話說明這個 session 做了什麼>」，之後有新進展就更新這句話。`,
-    '5. 同時更新 frontmatter：updated（今天日期）、summary（一句話現況）、status（Active / Paused / Done）。',
-    '6. 不要手動編輯 tasks/_index.md，它由 Keel 自動產生。',
+    '5. 同時更新 frontmatter：updated（今天日期）、summary（一句話現況）、status（Active / Paused / Done）；缺 type: task 或 created 就補上。',
+    `6. 在這個 session 產出的分析、評估等文件（不是進度檔），開頭加 frontmatter：type: doc、created、updated、task: ${name}、session: ${sessionId}、tags；並在紀錄裡寫出它的路徑。`,
+    '7. 不要手動編輯 tasks/_index.md，它由 Keel 自動產生。',
   ].join('\n');
 }
 
@@ -222,7 +227,7 @@ function endPrompt(task, sessionId) {
       `整理 tasks/${task}.md：本 session 的結論寫進「現況與結論」，補齊本 session（${sessionId}）的紀錄與一句話標題，更新 frontmatter（包含 status 是否該改）。`]
     : [`【Keel：End Session】這個 session（${sessionId}）尚未歸類到 Task，即將結束。`,
       '讀 tasks/_index.md，建議這段對話該歸到哪個既有 Task，或開新 Task（給名稱與一句話目標），先等我確認；這段對話沒有值得記錄的內容就說明並跳過。',
-      `我確認後再寫入：既有 Task → 在該進度檔「## 紀錄」最後新增「### <YYYY-MM-DD HH:MM> · session ${sessionId} · <一句話標題>」與紀錄，並更新現況與結論、frontmatter；新 Task → 照 tasks/ 裡其他進度檔的格式建立 tasks/<名稱>.md（frontmatter status / summary / updated、## 目標、## 現況與結論、## 紀錄），目標用我確認過的文字。`];
+      `我確認後再寫入：既有 Task → 在該進度檔「## 紀錄」最後新增「### <YYYY-MM-DD HH:MM> · session ${sessionId} · <一句話標題>」，底下依日期加「#### YYYY-MM-DD」小標題，條目以「做了什麼：」「決定：」「結論：」「驗證：」「參考：」開頭，並更新現況與結論、frontmatter；新 Task → 照 tasks/ 裡其他進度檔的格式建立 tasks/<名稱>.md（frontmatter type: task / status / summary / created / updated、## 目標、## 現況與結論、## 紀錄），目標用我確認過的文字。`];
   const steps = [...head.slice(1), ...GIT_STEPS, '完成後回報 commit hash、push 結果，以及下次接手時的下一步。'];
   return [head[0], ...steps.map((s, i) => `${i + 1}. ${s}`)].join('\n');
 }

@@ -101,6 +101,8 @@ irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1
 - 2026-12-18：**關聯資料夾介面**：放在 Task 清單上方、可收合；資料夾圖與清單都顯示，操作集中在清單（圖只用來看關係）；先選資料夾再填描述；`Edit` 可改描述和路徑；`Remove` 要確認；settings 裡原有的 `additionalDirectories` 照樣列出（路徑以 settings 為準）；變更只對新 session 生效並提示。細節見詞彙表「關聯資料夾的介面」。考慮過：只有圖、點節點操作（路徑和勾選狀態不好讀）；只管 Keel 加的路徑（要另外記來源，兩邊容易不一致）。
 - 2026-12-19：**Session 狀態（`Working`／`Needs you`）讀 terminal 標題判斷**。Claude Code 會把標題設成 `✳ <標題>`（閒置）或 `◐`／`◑`…（工作中），Keel 用 xterm.js 的 `onTitleChange` 判斷。考慮過：官方的 OSC 7501（Program Status Protocol，[terminal-config](https://code.claude.com/docs/en/terminal-config)）——實測 Windows ConPTY 會先自行回應 DA1，Claude 收不到 Keel 的支援回覆，判定不支援；hooks（`Stop`、`PermissionRequest` 等，[hooks](https://code.claude.com/docs/en/hooks)）——可再分出「等核准」，但要多一條 hook 回報管道，需要時再加。風險：標題格式文件沒寫，改版可能失效。
 - 2026-12-19：**發 v0.2.0 給別人試用，用安裝腳本從原始碼安裝**。`scripts/install.ps1` 下載 tag 的原始碼壓縮檔（GitHub 自動產生，公開 repo 不需登入）→ `npm install` → 下載 Electron → 建捷徑；裝在 `%LOCALAPPDATA%\Programs\Keel`，重新執行即更新。腳本只用 ASCII：Windows PowerShell 5.1 讀沒有 BOM 的檔案會用系統 codepage，中文會亂碼。考慮過：打包成 `.exe`（不用裝 Node.js，但要處理 node-pty 原生模組與程式碼簽章，放到之後的 Task）；只寫手動步驟（要裝 Git、步驟多）。原本的 v0.2（Schedule、Wiki）改稱 v0.3。
+- 2026-12-20：**Keel 文件格式（為 Wiki 準備）**：所有 Keel 文件共用 frontmatter（`type`：task／todo／report／meeting／wiki／doc，`schedule.yaml` 用 `type: schedule`；`created`、`updated`、選填 `tags`）；session 底下每天加 `#### 日期` 小標題；紀錄以「做了什麼／決定／結論／驗證／參考」開頭，「決定」附理由與考慮過的方案；session 產出的分析文件用 `type: doc` 收錄。理由：進度檔只留摘要、transcript 會被清除，Wiki 要能低 token 定位出處並抓出決定與結論。寫進 Keel 規則與系統提示；keel 的進度檔已補齊，其他專案待補。細節見 `docs/glossary.md`「Keel 文件格式」。
+- 2026-12-20：**功能不預先綁版本號**：規劃中的功能只標「規劃中」，做完再依 SemVer 決定發哪一版。開發順序改為：Todo（待辦）→ Schedule → Wiki，打包放最後。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

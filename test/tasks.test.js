@@ -31,6 +31,27 @@ test('建立 Task 時寫入目標', (ctx) => {
   assert.deepEqual(task.sessions, []);
 });
 
+test('建立 Task 時 frontmatter 照 Keel 文件格式：type、created、updated', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  t.createTask(p.dir, '電路檢查');
+  const fm = fs.readFileSync(p.file('電路檢查'), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1];
+  assert.match(fm, /^type: task$/m);
+  assert.match(fm, /^created: \d{4}-\d{2}-\d{2}$/m);
+  assert.match(fm, /^updated: \d{4}-\d{2}-\d{2}$/m);
+});
+
+test('session 紀錄裡的 #### 日期小標題不會被當成新的 session', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  t.createTask(p.dir, '電路檢查');
+  t.appendSession(p.dir, '電路檢查', A);
+  fs.appendFileSync(p.file('電路檢查'), '#### 2026-12-19\n- 結論：A\n#### 2026-12-20\n- 決定：B\n');
+  const [s] = p.task('電路檢查').sessions;
+  assert.equal(p.task('電路檢查').sessions.length, 1);
+  assert.equal(s.notes, '#### 2026-12-19\n- 結論：A\n#### 2026-12-20\n- 決定：B');
+});
+
 test('建立 Task 時目標可留空', (ctx) => {
   const p = tmpProject();
   ctx.after(p.cleanup);

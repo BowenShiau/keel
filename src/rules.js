@@ -12,10 +12,12 @@ const BODY = [
   '',
   '- 這個專案用 Keel 管理工作：每個 Task 一份進度檔 `tasks/<Task 名稱>.md`，總覽在 `tasks/_index.md`（Keel 自動產生，不手動編輯、不進 git）。',
   '- 開始工作前先讀 `tasks/_index.md`；工作屬於某個 Task 時，再讀那個 Task 的進度檔。',
-  '- 進度檔格式：frontmatter（`status`: Active / Paused / Done、`summary`: 一句話現況、`updated`: 日期）→ `## 目標` → `## 現況與結論` → `## 紀錄`。',
+  '- 進度檔格式：frontmatter（`type: task`、`status`: Active / Paused / Done、`summary`: 一句話現況、`created`／`updated`: 日期）→ `## 目標` → `## 現況與結論` → `## 紀錄`。缺 `type`／`created` 就補上。',
   '  - `## 目標` 由使用者決定，不要自行修改；要改先提議、等使用者確認。',
   '  - `## 現況與結論` 整段改寫為最新狀態。',
   '  - `## 紀錄` 只往下新增，每個 session 一段：`### <YYYY-MM-DD HH:MM> · session <UUID> · <一句話說明這個 session 做了什麼>`；不知道 session UUID 時寫 `### <YYYY-MM-DD HH:MM> · <一句話標題>`。不修改其他 session 的紀錄。',
+  '  - session 底下每天第一筆紀錄前加 `#### YYYY-MM-DD`。每筆紀錄以 `做了什麼：`、`決定：`、`結論：`、`驗證：`、`參考：` 其中之一開頭；`決定：` 寫出理由與考慮過的其他方案。',
+  '- 在 session 中產出的分析、評估等文件（不是進度檔），開頭加 frontmatter：`type: doc`、`created`、`updated`、`task`（哪個 Task 產生的）、`session`（UUID，選填）、`tags`；並在進度檔紀錄裡寫出它的路徑。',
   '- 每得出一個結論就寫回對應的進度檔，並更新 frontmatter。不屬於任何 Task 的工作，先問使用者要歸到哪個 Task 或開新 Task。',
 ].join('\n');
 

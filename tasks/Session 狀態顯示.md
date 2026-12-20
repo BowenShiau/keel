@@ -1,6 +1,8 @@
 ---
+type: task
 status: Active
 summary: 已實作並隨 v0.2.0 發布；待使用者實際使用，並在 Claude Code 升級後確認仍有效
+created: 2026-12-18
 updated: 2026-12-19
 ---
 # Session 狀態顯示
@@ -33,12 +35,14 @@ Project Panel、Sidebar 與分頁顯示每個 session 是「工作中」還是�
 ## 紀錄
 
 ### 2026-12-18 23:30 · session 49273799-423d-4d8d-a619-2a346018f730 · 實測狀態偵測（OSC 7501 不可行），改用 terminal 標題實作 Working／Needs you 並隨 v0.2.0 發布
+#### 2026-12-18
 - 做了什麼：查官方文件（subagent）；用 node-pty 直接開 `claude.exe`，記錄所有 OSC 序列；試著回應 `OSC 7501;?`（事後回、預先回）並用 `--debug` 看 Claude 的判斷；用 `--permission-mode default` 觸發權限詢問看標題變化。
 - 結論：見「現況與結論」1～3。OSC 7501 的回應格式從 `claude.exe` 內含的程式碼看出是「OSC 7501，內容以 `?` 開頭」，但卡在 ConPTY 先回 DA1，無解。
 - 參考：[terminal-config](https://code.claude.com/docs/en/terminal-config)（OSC 7501）、[hooks](https://code.claude.com/docs/en/hooks)、[cli-reference](https://code.claude.com/docs/en/cli-reference)（`--settings`）、[env-vars](https://code.claude.com/docs/en/env-vars)（`CLAUDE_CODE_SESSION_ID`）。
+#### 2026-12-19
 - 做了什麼：和使用者確認做法 ①、用詞（`Working`／`Needs you`／`Ended`，不再顯示 `running`）與目標，寫進詞彙表與「## 目標」；實作並用暫存 userData 自動操作 Keel 驗證（兩個 session、送一個 prompt、看分頁／Sidebar／Project Panel）。
 - 結論：狀態轉換正確（Needs you → Working → Needs you），畫面符合設計。
-- 附帶發現：測試時 Keel 是從 Claude Code session 裡啟動的，開出來的 `claude` 繼承了 `CLAUDE_CODE_CHILD_SESSION`，畫面警告「Transcript saving is off」。若使用者從 Claude Code 裡執行 `npm start`，Keel 開的 session 會不存 transcript、之後無法 `Resume`。查證後使用者不受影響：使用者用桌面捷徑啟動（目標直接是 `node_modules\electron\dist\electron.exe "<repo>"`，從檔案總管啟動），且使用者／系統環境變數裡沒有任何 `CLAUDE*` 變數。暫不修改；只有從 Claude Code 裡啟動 Keel 時才會發生。
+- 結論：附帶發現——測試時 Keel 是從 Claude Code session 裡啟動的，開出來的 `claude` 繼承了 `CLAUDE_CODE_CHILD_SESSION`，畫面警告「Transcript saving is off」。若使用者從 Claude Code 裡執行 `npm start`，Keel 開的 session 會不存 transcript、之後無法 `Resume`。查證後使用者不受影響：使用者用桌面捷徑啟動（目標直接是 `node_modules\electron\dist\electron.exe "<repo>"`，從檔案總管啟動），且使用者／系統環境變數裡沒有任何 `CLAUDE*` 變數。暫不修改；只有從 Claude Code 裡啟動 Keel 時才會發生。
 - 參考：`docs/glossary.md`「Session 狀態」；`docs/guide.md`「Session 狀態」；README 2026-12-19。
-- 嘗試 `winget upgrade Anthropic.ClaudeCode`（2.1.302 → 2.1.351）：因本 session 的 `claude.exe` 佔用檔案而失敗（`Access is denied`、`0x8a150003`），舊版不受影響；做法記進 `docs/setup.md`，由使用者關掉所有 `claude` 後自行升級。升級後需重驗標題判斷。
-- 本功能隨 v0.2.0 發布（Task「發版 0.2.0」）。
+- 做了什麼：嘗試 `winget upgrade Anthropic.ClaudeCode`（2.1.302 → 2.1.351）：因本 session 的 `claude.exe` 佔用檔案而失敗（`Access is denied`、`0x8a150003`），舊版不受影響；做法記進 `docs/setup.md`，由使用者關掉所有 `claude` 後自行升級。升級後需重驗標題判斷。
+- 做了什麼：本功能隨 v0.2.0 發布（Task「發版 0.2.0」）。

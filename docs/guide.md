@@ -244,8 +244,10 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 
 ```markdown
 ---
+type: task
 status: Active          # Active | Paused | Done
 summary: 一句話現況
+created: 2026-12-17
 updated: 2026-12-17
 ---
 # <Task 名稱>
@@ -258,10 +260,14 @@ updated: 2026-12-17
 
 ## 紀錄
 ### 2026-12-17 10:05 · session <UUID> · 濾波器截止頻率確認
-- 做了什麼、結論、參考資料
+#### 2026-12-17
+- 做了什麼：模擬三種截止頻率
+- 決定：取 1 kHz。理由：…；考慮過：2 kHz（雜訊過大）
+- 參考：datasheet p.12
 ```
 
 - 「紀錄」只往下新增；每個 session 一段，標題由 Keel 開 session 時寫入日期與 UUID，Claude 再補上一句話標題。
+- session 底下每天第一筆紀錄前有 `#### 日期` 小標題（Project View 展開紀錄時顯示成小標），每筆以 `做了什麼：`、`決定：`、`結論：`、`驗證：`、`參考：` 開頭。session 中產出的分析文件開頭有 `type: doc` 的 frontmatter。這些是為了之後的 Wiki 能快速找到出處，完整規範見 [`docs/glossary.md`](glossary.md)「Keel 文件格式」。
 - Session 與 Task 的對應就記在這些標題裡，Keel 沒有另外的資料庫。
 
 ---

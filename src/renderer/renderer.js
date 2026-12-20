@@ -20,6 +20,25 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// session 紀錄：「#### YYYY-MM-DD」日期小標題顯示成小標，其他照原文
+function notesNodes(notes) {
+  const nodes = [];
+  let lines = [];
+  const flush = () => {
+    const text = lines.join('\n').trim();
+    if (text) nodes.push(text);
+    lines = [];
+  };
+  for (const line of notes.split(/\r?\n/)) {
+    const day = line.match(/^#### (.+)$/);
+    if (!day) { lines.push(line); continue; }
+    flush();
+    nodes.push(el('div', { className: 'task-notes-day', textContent: day[1] }));
+  }
+  flush();
+  return nodes;
+}
+
 function button(text, onClick, props = {}) {
   const b = el('button', { textContent: text, ...props });
   b.addEventListener('click', (e) => {
@@ -367,7 +386,7 @@ async function renderProjectView() {
           el('span', { className: `task-session-title${s.title ? '' : ' muted'}`, textContent: s.title || '（還沒有標題）', title: `session ${s.id}` }),
           live ? button('Go to', () => selectTab(live.id))
             : button('Resume', () => newSession(project, { resume: s.id, task: t.name }))),
-        notesOpen ? el('div', { className: 'task-text task-scroll task-notes', textContent: s.notes }) : null);
+        notesOpen ? el('div', { className: 'task-text task-scroll task-notes' }, ...notesNodes(s.notes)) : null);
       if (s.notes) {
         li.firstChild.addEventListener('click', () => {
           if (notesOpen) expandedNotes.delete(s.id);

@@ -195,6 +195,8 @@ button.status:hover { background: #45494e; }
 .task-session-when { color: var(--muted); font-size: 12px; width: 120px; flex-shrink: 0; }
 .task-session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-notes { margin: 2px 0 8px 22px; padding: 6px 10px; background: var(--bg); border-left: 2px solid var(--border); font-size: 12px; }
+.task-notes-day { font-weight: 600; color: var(--muted); margin: 6px 0 2px; }
+.task-notes-day:first-child { margin-top: 0; }
 
 .task-form {
   display: grid;

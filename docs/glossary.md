@@ -53,6 +53,7 @@ Project Panel（專案面板）
 | 版本選單 | Version menu | `Version` | 視窗最上方的選單，列出開發者（`Developer`）、版本號（`Version`）與版本日期（`Date`），資料來自 `package.json` 的 `author`、`version`、`versionDate`。發新版時改這三個欄位 | About |
 | 時程 | Schedule | `New Schedule`、`Add to Schedule`（規劃中） | 專案下的一份時程管理，有自己的名稱（例：PD PCBA 開發）；一個專案可同時有多個。內容：甘特圖（parent task＝專案的 Task；subtask＝甘特圖自己的項目，可連結 0 到多個 session）、milestone、會議紀錄、小報告。時間以起點 T（選一個實際日期）的相對日曆天數安排；有 subtask 的 Task 工期＝subtask 的跨度。放在 `schedules/<名稱>/`，見下方「文件架構」 | 專案管理（與 Project 混淆） |
 | 知識庫 | Wiki | `Add to Wiki`、`Pending`、`Wikify`（規劃中） | 對 Keel 管理的文件提問，回答附出處。分原始紀錄與知識條目兩層，見下方「文件架構」 | — |
+| 待辦 | Todo | `New Todo`（規劃中） | 不需要排時程的零散工作，可屬於專案、專案的 Task，或放在統一的 Todo 專案。見下方「Todo」 | 代辦 |
 | 知識條目 | Wiki entry | — | `wiki/` 下一份依主題整理的結論，keel-wiki 格式，`sources` 指回原始紀錄 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 
@@ -111,8 +112,10 @@ Project Panel（專案面板）
 
 ```markdown
 ---
+type: task
 status: Active          # Active | Paused | Done
 summary: 一句話現況
+created: 2026-12-17
 updated: 2026-12-17
 ---
 # <Task 名稱>
@@ -121,8 +124,12 @@ updated: 2026-12-17
 ## 現況與結論          ← 整段改寫，只放最新狀態
 ## 紀錄               ← 只往下新增，不改舊的
 ### <YYYY-MM-DD HH:MM> · session <完整 UUID>[ · <標題>]
-- 做了什麼、結論、參考資料
+#### <YYYY-MM-DD>       ← 每天第一筆紀錄前加
+- 做了什麼：…
+- 決定：…
 ```
+
+- 格式細節（共同 frontmatter、日期小標題、條目標記）見下方「Keel 文件格式」。
 
 - **Session 標題**：Keel 開 session 時只寫日期與 UUID；Claude 每次寫結論時把 `<標題>` 更新成「這個 session 做了什麼」的一句話。Project View 展開 Task 時以這句話列出各 session（UUID 在滑鼠提示），點一下顯示該 session 底下的紀錄。
 - **Project View 展開 Task** 顯示：目標、現況與結論、各 session（標題＋紀錄）；現況與結論、session 紀錄太長時在框內捲動。`Open File` 用 VS Code 開啟該 Task 的進度檔看完整內容。
@@ -137,7 +144,36 @@ updated: 2026-12-17
 - 次要：session 標題（transcript 存在時）。
 - 點結果 → 跳到該 Task、捲到符合的紀錄。
 
-## 文件架構：Schedule 與 Wiki（規劃中，v0.3）
+## Keel 文件格式（所有 Keel 文件共同遵守）
+
+目的：讓 Wiki 之後能快速、低 token 地搜尋並附上出處。2026-12-20 定案，既有的 `tasks/*.md` 已補齊。
+
+- **共同 frontmatter**：每份 Keel 管理的 Markdown 都有
+
+  ```yaml
+  type: task          # task | todo | report | meeting | wiki | doc
+  created: 2026-12-20
+  updated: 2026-12-20
+  tags: []            # 選填；Todo 與 Wiki 條目由 Claude 產生，優先沿用既有標籤
+  ```
+
+  各類型再加自己的欄位（例：task 的 `status`、`summary`）。`schedule.yaml` 不是 Markdown，在最上層寫 `type: schedule`。
+- **每筆紀錄都有日期**：在 session 標題底下，每天第一筆紀錄前加 `#### YYYY-MM-DD`（session 只有一天也加）。Wiki 引用時以「檔案 ＋ session 標題 ＋ 日期小標題」定位。
+- **條目用固定標記開頭**：`做了什麼：`、`決定：`（使用者做的決定，**附理由與考慮過的其他方案**）、`結論：`（查證、實測、分析得到的結果）、`驗證：`、`參考：`。索引時直接抓「決定」與「結論」，不必讀全文。
+- **session 產出的分析文件**（評估、報告、比較…，不是進度檔）：放在專案任何位置都可以，開頭加 frontmatter，Wiki 靠 `type` 認出來，並從 `task` 連回進度檔；進度檔紀錄裡也寫出它的路徑。
+
+  ```yaml
+  type: doc
+  created: 2026-12-18
+  updated: 2026-12-18
+  task: Reliability_report      # 由哪個 Task 產生
+  session: <UUID>               # 選填
+  tags: [reliability, FIT]
+  ```
+- **session 標題是文字**：`### <日期時間> · session <UUID> · <標題>` 寫在進度檔裡，不會因 transcript 被清掉而消失；transcript 不在之後只是不能 `Resume`。
+- 已寫進 Keel 規則（`src/rules.js`）、session 系統提示（`taskPrompt`、`endPrompt`）與 `createTask`（2026-12-20）。
+
+## 文件架構：Schedule 與 Wiki（規劃中）
 
 ```
 <主資料夾>/
@@ -160,6 +196,7 @@ updated: 2026-12-17
 - `schedule.yaml` 草案：
 
 ```yaml
+type: schedule
 name: PD PCBA 開發
 T: 2027-01-04
 tasks:
@@ -203,6 +240,20 @@ updated: 2026-12-18
 ## 結論
 ## 細節
 ```
+
+## Todo（待辦，規劃中）
+
+不需要排時程的零散工作（聯絡廠商、送請購單、檢查測試異常…）。
+
+- **存放**：屬於專案（或專案的某個 Task）→ `<專案>/todos/`；臨時雜事 → 統一的 Todo 專案（一個一般的 Keel 專案，有 `CLAUDE.md`，位置由使用者在設定指定），session 在那裡管理、Wiki 也搜得到。Todo 頁面集中列出所有專案的待辦。
+- **欄位**：標題、交辦人、建立日期、期限（日期／做完回報／被問到再做）、份量（簡單／普通／麻煩）、類型、專案／Task（選填）、標籤、狀態、處理紀錄、附件資料夾（選用）、連結（外部資料夾、檔案、網址，選用）。
+- **分類分三個欄位**，各回答一個問題：
+  - 類型（使用者下拉單選）＝要做哪種動作：設計開發、檢測驗證、故障排除、採購申請、聯絡回報、交付、文件、會議。清單只能在設定裡改。
+  - 專案／Task（使用者下拉，可空）＝屬於哪個專案。
+  - 標籤（Claude 自動產生）＝主題與關鍵字（PCB、廠商名、板子編號…）。優先沿用既有標籤，避免同義詞並存。
+- **狀態**：進行中、等回覆、完成、取消。
+- **提醒**：打開 Keel 時 Project Panel 上方顯示「期限提醒」，合併 Todo 與 Schedule（Task／subtask 結束日、milestone）的逾期與 3 天內到期項目（天數可設定）。
+- **Session**：屬於 Task → `Open Session` 在該 Task 開 session；只屬於專案 → 開未歸類 session 或升級成 Task；不屬於專案的提醒型待辦沒有 session 按鈕。
 
 ## 已決定
 - 進度檔放在專案主資料夾的 `tasks/` 底下，檔名用中文 Task 名稱。
