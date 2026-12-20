@@ -58,9 +58,18 @@ test('欄位檢查：空標題、不明的狀態、份量、期限都擋下', (c
   assert.throws(() => t.createTodo(p.dir, { title: 'x', status: 'doing' }), /不明的狀態/);
   assert.throws(() => t.createTodo(p.dir, { title: 'x', effort: 'big' }), /不明的份量/);
   assert.throws(() => t.createTodo(p.dir, { title: 'x', due: '12/25' }), /期限/);
+  assert.throws(() => t.createTodo(p.dir, { title: 'x', due: 'on-request' }), /期限/); // 已移除
   t.createTodo(p.dir, { title: '回報', due: 'report' });
-  t.createTodo(p.dir, { title: '被問', due: 'on-request' });
-  assert.equal(t.readTodos(p.dir).length, 2);
+  assert.equal(t.readTodos(p.dir).length, 1);
+});
+
+test('舊檔的 due: on-request（已移除的「被問到再做」）讀進來當 report', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  const name = t.createTodo(p.dir, { title: '舊的' });
+  const file = p.file(name);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^due:.*$/m, 'due: on-request'));
+  assert.equal(p.todo(name).due, 'report');
 });
 
 test('改狀態：完成／取消時記下 closed，改回進行中就清掉；保留 frontmatter 註解', (ctx) => {
@@ -117,6 +126,21 @@ test('改說明：整段改寫「## 說明」，處理紀錄不動', (ctx) => {
   assert.equal(todo.log.length, 1);
 });
 
+test('刪除待辦：檔案與附件資料夾一起刪掉，其他待辦不動', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  const a = t.createTodo(p.dir, { title: '要刪的' });
+  const b = t.createTodo(p.dir, { title: '留著的' });
+  const att = path.join(p.dir, 'todos', a);
+  fs.mkdirSync(att);
+  fs.writeFileSync(path.join(att, 'photo.png'), 'x');
+  t.deleteTodo(p.dir, a);
+  assert.equal(fs.existsSync(p.file(a)), false);
+  assert.equal(fs.existsSync(att), false);
+  assert.deepEqual(t.readTodos(p.dir).map((x) => x.name), [b]);
+  assert.throws(() => t.deleteTodo(p.dir, '../x'), /不合法/);
+});
+
 test('frontmatter 壞掉的檔案照樣列出並標示錯誤', (ctx) => {
   const p = tmpProject();
   ctx.after(p.cleanup);
@@ -142,10 +166,10 @@ test('沒有 todos/ 資料夾時回傳空清單；多個專案合併、同一資
 const NOW = new Date(2026, 11, 23, 15, 0);
 const sample = (due, status = 'open', extra = {}) => ({ name: due + status, title: due, due, status, created: '2026-12-01', updated: '2026-12-01', closed: '', ...extra });
 
-test('依期限分組：逾期、今天、7 天內、之後、做完回報、被問到再做、沒期限；結束的不列', () => {
+test('依期限分組：逾期、今天、7 天內、之後、做完回報、沒期限；結束的不列', () => {
   const todos = [
     sample('2026-12-22'), sample('2026-12-23'), sample('2026-12-30', 'waiting'), sample('2026-12-31'),
-    sample('report'), sample('on-request'), sample(''), sample('2026-12-20', 'done'),
+    sample('report'), sample(''), sample('2026-12-20', 'done'),
   ];
   const g = t.groupByDue(todos, NOW);
   const due = (k) => g[k].map((x) => x.due);
@@ -154,9 +178,8 @@ test('依期限分組：逾期、今天、7 天內、之後、做完回報、被
   assert.deepEqual(due('next7Days'), ['2026-12-30']);
   assert.deepEqual(due('later'), ['2026-12-31']);
   assert.deepEqual(due('report'), ['report']);
-  assert.deepEqual(due('on-request'), ['on-request']);
   assert.deepEqual(due('none'), ['']);
-  assert.deepEqual(t.summarize(todos, NOW), { total: 7, overdue: 1, dueSoon: 2 });
+  assert.deepEqual(t.summarize(todos, NOW), { total: 6, overdue: 1, dueSoon: 2 });
 });
 
 test('7 天內不受星期影響：週日時明天到期也算 7 天內', () => {
@@ -201,7 +224,17 @@ test('一句話建立的結果檢查：不合規則的值清空或改成預設',
   }, cats), { title: '確認交期', assignee: '王經理', due: '2026-12-23', effort: 'hard', category: '聯絡回報', tags: ['PCB', '板廠'] });
   assert.deepEqual(t.normalizeParsed({ title: 'x', due: '下週三', effort: 'big', category: '亂寫', tags: 'PCB' }, cats),
     { title: 'x', assignee: '', due: '', effort: 'normal', category: '', tags: [] });
-  assert.equal(t.normalizeParsed({ due: 'on-request' }, cats).due, 'on-request');
+  assert.equal(t.normalizeParsed({ due: 'report' }, cats).due, 'report');
+  assert.equal(t.normalizeParsed({ due: 'on-request' }, cats).due, ''); // 已移除
+});
+
+test('補標籤：prompt 帶既有標籤並排除動作類詞；schema 只有 tags；整理去重', () => {
+  const p = t.tagPrompt({ tags: ['PCB', '板廠'] });
+  assert.match(p, /既有標籤：PCB, 板廠/);
+  assert.match(p, /不要用動作或類型當標籤/);
+  assert.deepEqual(t.tagSchema().required, ['tags']);
+  assert.deepEqual(t.normalizeTags([' PCB ', 'PCB', '', null, '板廠']), ['PCB', '板廠']);
+  assert.deepEqual(t.normalizeTags('PCB'), []);
 });
 
 test('Done 列表：完成與取消的，最近結束的在前', () => {

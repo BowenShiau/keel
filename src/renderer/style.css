@@ -25,6 +25,10 @@ html, body {
 .hidden { display: none !important; }
 .spacer { flex: 1; }
 
+/* 整體：左邊是目前的畫面，右邊是待辦面板 */
+#app { display: flex; height: 100%; }
+#views { flex: 1; min-width: 0; height: 100%; }
+
 button {
   background: #3a3d41;
   color: var(--text);
@@ -300,6 +304,7 @@ button.status:hover { background: #45494e; }
 .menu-item { text-align: left; background: transparent; border: none; border-radius: 0; padding: 5px 14px; }
 .menu-item:hover { background: var(--active); }
 .menu-item.danger { color: #f48771; }
+button.danger { color: #f48771; }
 
 .tab-tasks { font-weight: 600; }
 
@@ -397,17 +402,32 @@ button.status:hover { background: #45494e; }
 .settings-list { width: 240px; resize: vertical; font-family: inherit; }
 .settings-help { font-size: 12px; margin-top: 4px; }
 
-/* ---- 期限提醒（Project Panel 上方） ---- */
-#reminders { margin: 16px 24px 0; padding: 8px 12px 10px; background: #2b2a1f; border: 1px solid #5c5320; border-radius: 6px; }
-.reminders-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-.reminders-title { font-weight: 600; }
-.reminder-row { display: flex; gap: 14px; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
-.reminder-row:hover { background: rgba(255, 255, 255, 0.06); }
+/* ---- 右側面板：期限提醒 ＋ 進行中的待辦 ---- */
+#right-panel { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--sidebar); border-left: 1px solid var(--border); }
+#right-panel.collapsed { width: 30px; align-items: center; padding-top: 6px; gap: 8px; }
+.rp-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 6px 12px; border-bottom: 1px solid var(--border); }
+.rp-heading { font-weight: 600; }
+.rp-icon, .rp-toggle { padding: 0 6px; background: transparent; border-color: transparent; color: var(--muted); }
+.rp-icon:hover, .rp-toggle:hover { color: var(--text); background: #45494e; }
+.rp-body { flex: 1; overflow-y: auto; padding: 4px 0 8px; }
+.rp-section { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.rp-count { font-weight: normal; text-transform: none; letter-spacing: 0; }
+.rp-row { padding: 5px 12px; cursor: pointer; }
+.rp-row:hover { background: #2a2d2e; }
+.rp-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-sub.warn { color: var(--warn); }
+.rp-empty { font-size: 12px; padding: 4px 12px; }
+.rp-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
+.rp-foot button { flex: 1; }
+.rp-badge { min-width: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center; color: #4fc1ff; border: 1px solid #4fc1ff; }
+.rp-badge.warn { color: #1e1e1e; background: var(--warn); border-color: var(--warn); font-weight: 600; }
+.rp-vertical { writing-mode: vertical-rl; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
+
+/* Project View 的 Todos 區塊沿用這幾個欄位樣式 */
 .reminder-due { width: 170px; flex-shrink: 0; font-size: 12px; padding-top: 1px; }
 .reminder-due.warn { color: var(--warn); }
 .reminder-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reminder-where { color: var(--muted); font-size: 12px; white-space: nowrap; padding-top: 1px; }
-.reminder-more { font-size: 12px; padding: 2px 4px 0; }
 
 /* ---- Project View 的 Todo 區塊 ---- */
 .pv-todo-row { cursor: pointer; gap: 12px; }
@@ -434,7 +454,10 @@ button.status:hover { background: #45494e; }
 .todo-group.warn { color: var(--warn); }
 .todo-title { font-weight: 600; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .todo-tags { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-.todo-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: #33373a; color: var(--muted); white-space: nowrap; }
+.todo-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: #33373a; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.todo-tag:hover { color: var(--text); background: #45494e; }
+.todo-tag.active { color: #fff; background: var(--accent); }
+.todo-tag.muted { cursor: default; font-style: italic; background: transparent; }
 .todo-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .todo-effort-hard { color: #f48771; }
 .todo-due { font-size: 12px; white-space: nowrap; min-width: 120px; text-align: right; }
@@ -443,7 +466,8 @@ button.status:hover { background: #45494e; }
 .todo-status-waiting { color: #4fc1ff; }
 .todo-status-done, .todo-status-cancelled { color: var(--muted); }
 .todo-info { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; }
-.task-body-head button { margin-left: 6px; }
+.task-body-head { flex-wrap: wrap; row-gap: 6px; }
+.task-body-head button { margin-left: 6px; white-space: nowrap; }
 .todo-links { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .todo-link { background: transparent; border-color: transparent; color: #4fc1ff; padding: 0; text-align: left; word-break: break-all; }
 .todo-link:hover { background: transparent; text-decoration: underline; }

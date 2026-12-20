@@ -8,17 +8,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+ <div id="app">
+ <div id="views">
   <!-- Project Panel：啟動畫面 -->
   <section id="panel-view" class="view">
     <header class="panel-header">
       <h1>Projects</h1>
       <span class="spacer"></span>
       <button id="open-todos" title="所有專案的待辦">Todos</button>
-      <button id="open-settings" title="Keel 的設定">Settings</button>
       <button id="refresh-projects" title="重新讀取專案清單">Refresh</button>
       <button id="add-project" class="primary">Add Project</button>
     </header>
-    <div id="reminders" class="hidden"></div>
     <div id="project-list"></div>
   </section>
 
@@ -80,6 +80,11 @@
       </section>
     </div>
   </section>
+ </div>
+
+  <!-- 右側面板：期限提醒 ＋ 進行中的待辦，所有畫面都顯示，可收合（之後併入 Schedule） -->
+  <aside id="right-panel"></aside>
+ </div>
 
   <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>

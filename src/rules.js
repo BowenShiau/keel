@@ -5,7 +5,7 @@ const path = require('path');
 
 // 規則版本：BODY 有任何改動就 +1。開始標記帶版本號，讓 Keel 分得出專案裡的規則比自己舊還是新；
 // 沒有版本號的是 v1（0.2.0 以前）
-const VERSION = 3;
+const VERSION = 4;
 const START = `<!-- keel:start v${VERSION}（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->`;
 const END = '<!-- keel:end -->';
 const BLOCK_RE = /<!-- keel:start[^\n]*-->[\s\S]*?<!-- keel:end -->/;
@@ -26,7 +26,7 @@ const BODY = [
   '',
   '## Keel：待辦（Todo）',
   '',
-  '- 每筆待辦一份 `todos/<建立日期>-<標題>.md`。frontmatter：`type: todo`、`title`、`status`（open / waiting / done / cancelled）、`assignee`（交辦人）、`due`（YYYY-MM-DD、`report` 做完回報、`on-request` 被問到再做，或留空）、`effort`（easy / normal / hard）、`category`、`task`（選填，這個專案的 Task 名稱）、`tags`、`links`、`created`、`updated`、`closed`（完成或取消的日期）。內文：`## 說明` → `## 處理紀錄`（每行 `- YYYY-MM-DD：內容`，新的在後）。',
+  '- 每筆待辦一份 `todos/<建立日期>-<標題>.md`。frontmatter：`type: todo`、`title`、`status`（open / waiting / done / cancelled）、`assignee`（交辦人）、`due`（YYYY-MM-DD、`report` 做完回報，或留空）、`effort`（easy / normal / hard）、`category`、`task`（選填，這個專案的 Task 名稱）、`tags`、`links`、`created`、`updated`、`closed`（完成或取消的日期）。內文：`## 說明` → `## 處理紀錄`（每行 `- YYYY-MM-DD：內容`，新的在後）。',
   '- 處理待辦時，把重點加進 `## 處理紀錄`；等對方回覆把 `status` 改成 `waiting`，做完改成 `done` 並填 `closed`，同時更新 `updated`。',
   '- 使用者要你新增待辦時照這個格式建檔，標籤優先沿用其他待辦已有的；不屬於這個專案的待辦不要放這裡，先問使用者。',
 ].join('\n');

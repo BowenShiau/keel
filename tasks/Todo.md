@@ -1,7 +1,7 @@
 ---
 type: task
 status: Active
-summary: Todo 功能全部完成並寫好使用說明；待使用者重開 Keel 按 Update CLAUDE.md 並實際試用
+summary: Todo 功能完成；Settings 移到選單列、待辦改放右側面板；待使用者試用
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -13,7 +13,7 @@ updated: 2026-12-20
 
 ## 現況與結論
 
-- **開發項目全部完成**（2026-12-20，本 session）：待辦檔格式與資料層（`src/todos.js`）、Settings 頁（`src/settings.js`）、Todo 頁面（統計、分組、搜尋篩選、`New Todo`／`Edit`、處理紀錄、連結與附件、`Done`）、Project Panel 期限提醒（`Reminders`）、Project View 的 Todos 區塊與 session 按鈕、一句話建立（`Fill with Claude`）、Keel 規則 v3 的待辦格式、使用說明（`docs/guide.md`）。`npm test` 50 個全部通過，各階段都實際開 Keel 驗證過。
+- **開發項目全部完成**（2026-12-20，本 session）：待辦檔格式與資料層（`src/todos.js`）、Settings 頁（`src/settings.js`）、Todo 頁面（統計、分組、搜尋篩選、`New Todo`／`Edit`、處理紀錄、連結與附件、`Done`）、右側面板（期限提醒＋進行中的待辦，所有畫面都顯示）、Settings 在選單列、Project View 的 Todos 區塊與 session 按鈕、一句話建立（`Fill with Claude`）、Keel 規則 v3 的待辦格式、使用說明（`docs/guide.md`）。`npm test` 50 個全部通過，各階段都實際開 Keel 驗證過。
 - 規格與用詞見 `docs/glossary.md`「Todo（待辦）」「設定（Settings）」「期限提醒（Reminders）」；使用方式見 `docs/guide.md`「Todo（待辦）」「Settings」；決策見 README「試了什麼／結論」2026-12-20 各條。
 - 重點規則：
   - 存放：屬於專案 → `<專案>/todos/<建立日期>-<標題>.md`；不屬於既有專案（提醒類與需要 session 的都算）→ 統一 Todo 專案（Settings 指定），它的待辦也有 session 按鈕。
@@ -22,12 +22,12 @@ updated: 2026-12-20
   - Keel 規則改版到 v3：既有專案（keel、AP2、AP2/MAIN、DWTEK）要重開 Keel 後各按一次 `Update CLAUDE.md`。
 - 暫定、可再調整：待辦建立後不能換專案；不監看 `todos/`（外部改動按 `Refresh`）；提醒最多 8 列；`Make Task` 用標題當 Task 名稱。
 - 尚未驗證：真的開 session 後 Claude 是否照 prompt／規則寫回待辦檔；一句話建立在未登入或找不到 `claude` 時的錯誤訊息；`Choose Folder` 對話框、開連結與附件資料夾的實際效果。
-- 之後：Schedule 完成後把它的期限併入 `Reminders`。Task 狀態等使用者實際試用後再決定是否改成 Done。
+- 之後：Schedule 完成後把它的期限併入右側面板的 `Reminders`。Task 狀態等使用者實際試用後再決定是否改成 Done。
 
 ## 紀錄
 
 
-### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 完成 Todo 全部開發：資料層、Settings、Todo 頁面、期限提醒、Project View 區塊、一句話建立、Keel 規則 v3 與使用說明
+### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 完成 Todo 全部開發（資料層、Settings、Todo 頁面、期限提醒、Project View 區塊、一句話建立、Keel 規則 v3、使用說明），並把 Settings 移到選單列、待辦放右側面板
 
 #### 2026-12-20
 - 做了什麼：依 glossary 規格與現有程式（`src/tasks.js`、`projects.js`；目前只有 `projects.json`、沒有設定頁）整理出 15 個開發項目，分資料層、設定、介面、Claude 與提醒四組。
@@ -72,3 +72,20 @@ updated: 2026-12-20
 - 驗證：`npm test` 50 個全部通過；這個 repo 的 `CLAUDE.md` 現在 `rulesStatus` 為 `outdated`，重開 Keel 會出現 `Update CLAUDE.md`。
 - 做了什麼：收尾。`docs/guide.md` 補上 Project Panel 的 `Reminders`／`Todos`／`Settings`、Sidebar 的 `Todos`、Project View 的 Todos 區塊、「Todo（待辦）」與「Settings」操作說明、資料存放位置（`todos/`、`settings.json`）、待辦檔格式、架構（`src/todos.js`、`src/settings.js`、yaml、IPC、從待辦開 session 與一句話建立的參數）、測試清單、已知限制；glossary 的「Todo（待辦，規劃中）」拿掉「規劃中」；「現況與結論」整段改寫為完成狀態。
 - 決定（Claude 自行決定）：Task 狀態先維持 Active，等使用者實際試用（含按 `Update CLAUDE.md`、真的開 session 處理待辦）後再決定是否改 Done，因為仍有未驗證項目。
+- 決定（使用者）：`Settings` 移到視窗最上方選單列、`Version` 旁邊（原本 Project Panel 右上角）；待辦改放視窗右側可收合的面板（選「可收合的待辦面板」），所有畫面都看得到，之後 Schedule 也放進來。考慮過：右側只放圖示按鈕與徽章、整個 Todo 頁面改成右側面板。
+- 做了什麼：`src/main.js` 選單加 `Settings`（送 `menu:settings`），`todos:list` 一併回傳 `reminders`／`remindDays`，移除 `todos:reminders`；`index.html` 用 `#app`（`#views` ＋ `#right-panel`）包住所有畫面；`renderer.js` 新增 `renderRightPanel`／`drawRightPanel`／`toggleRightPanel`（提醒 ＋ 其他進行中最多 30 筆、`↻`、收合成細邊顯示提醒數、收合狀態存 localStorage、視窗 focus 時最多 10 秒重讀），Todo 頁面重讀時同步更新面板；拿掉 Project Panel 的 `Settings` 按鈕與 `Reminders` 區塊。glossary 新增「右側面板（Right panel）」並改寫「期限提醒」「設定」「版本選單」，guide、CHANGELOG、README 已更新。
+- 驗證：`npm test` 50 個全部通過。實際啟動 Keel（獨立 userData、暫存專案；node-pty 換成假的）：選單列為 Version、Settings，從主程序觸發 Settings 會打開設定頁；面板在 Project Panel、Settings、Session 畫面都是 250px 寬；內容為「逾期 1 · 3 天內 1」兩筆提醒加其他兩筆；收合後寬 30px、徽章 2 且黃色，重新載入仍收合；點一筆打開 Todo 頁面並展開；`New Todo` 預設統一 Todo 專案；在 Todo 頁面把逾期那筆改 Done 後面板同步更新。截圖確認版面。未驗證：實際用滑鼠點選單列的 `Settings`（Windows 上頂層選單項目的 click，腳本是直接呼叫）。
+- 做了什麼：產出 Todo 操作與介紹手冊 `tmp/Todo-操作手冊.md`（type: doc，tmp/ 不進版控），供使用者逐步試用：功能介紹（存放、畫面位置、欄位、分組、一句話建立、session 按鈕）＋ 10 個操作步驟與預期結果、回報範本。
+- 做了什麼：操作手冊 `tmp/Todo-操作手冊.md` 加入 13 張介面截圖（`tmp/todo-manual-img/`，不進版控）。截圖用示範資料（`tmp/demo/`：統一 Todo 專案、示範專案 PCB、獨立 userData，讀專案清單時家目錄暫時指向示範資料夾，畫面不出現真實專案），一句話建立那張真的呼叫 `claude -p`（約 5–7 秒），Make Task 那張用假的 terminal。選單列是系統原生選單，截圖抓不到，手冊改用文字說明。
+- 做了什麼：截圖時發現展開待辦後右上角按鈕被擠成兩行，`.task-body-head` 改成可換行、按鈕不折字（`src/renderer/style.css`），重截後確認。
+- 決定（使用者）：期限移除「被問到再做」（`on-request`），和「做完回報」同義，只留 `report`。理由：兩者意思一樣，選項多反而要想該選哪個。
+- 做了什麼：`src/todos.js` 的 `DUE_KINDS` 只剩 `report`、分組拿掉 `on-request`、讀檔時舊的 `on-request` 轉成 `report`、一句話建立的 prompt 把「有人問起再做」歸到 `report`；`src/rules.js` 規則文字拿掉 `on-request`，`VERSION` 3 → 4；畫面的分組與期限下拉選單拿掉 `When Asked`。glossary、guide、CHANGELOG、README、操作手冊已更新。
+- 驗證：`npm test` 51 個全部通過（新增舊檔相容測試）；實際呼叫 `claude -p`：「老闆問起再整理 BOM 成本比較」→ due `report`、交辦人空白，「AD9257 測試圖樣有錯，查完跟陳博士回報」→ due `report`。
+- 結論（回答使用者）：目前沒有刪除待辦的功能，只能改成 `Cancelled`；「主題」當初決定先併進標籤（標籤＝主題與關鍵字，不夠再加主題欄位），沒有獨立欄位；標籤目前手動填，只有用一句話建立時才由 Claude 產生。後兩點與刪除功能待使用者決定。
+- 決定（使用者）：加入刪除待辦，按下時先警告附件資料夾會一起刪除、請使用者確定。
+- 做了什麼：`src/todos.js` 新增 `deleteTodo`（刪待辦檔與 `todos/<名稱>/`，擋 `..` 之類的名稱）＋1 測試；`todos:delete` IPC；展開待辦多一個紅字 `Delete`，確認視窗列出會刪的待辦檔與附件資料夾（沒有就註明目前沒有），並提醒只有 commit 過才救得回、不做了建議改 `Cancelled`。glossary、guide、CHANGELOG 已更新。
+- 驗證：`npm test` 52 個全部通過；實際啟動 Keel：確認視窗文字正確，按取消檔案還在，按確定後待辦檔與附件資料夾都刪除，Todo 清單與右側面板只剩另一筆。
+- 決定（使用者）：分類、回顧、搜尋照 Claude 建議全部做：不加主題欄位（標籤＝主題與關鍵字），手動建立沒填標籤時背景補；搜尋同時找進行中與已結束、日期可搜、點標籤篩選；`Done` 分頁加期間篩選與統計。理由：使用者的目標是雜事多時能分類、能回顧、能快速找到某次的待辦。考慮過：主題獨立欄位、建立時同步產生標籤、`Suggest Tags` 按鈕。
+- 做了什麼：`src/main.js` 把 `claude -p` 抽成 `askClaude`（一句話建立與補標籤共用），新增 `autoTag`（建立後背景補標籤，期間使用者自己填了或檔案被刪就不寫，補好送 `todos:changed`），`todos:create` 回傳 `tagging`；`src/todos.js` 新增 `tagSchema`／`tagPrompt`（排除動作類詞）／`normalizeTags`（＋1 測試）；畫面：搜尋有字時不分分頁列出結果、日期納入搜尋、標籤可點（再點取消）、`Done` 分頁期間選單與統計列（`inPeriod`、`doneSummary`）、補標籤期間顯示「標籤產生中…」、收到 `todos:changed` 重讀。glossary、guide、CHANGELOG、README 已更新。
+- 驗證：`npm test` 53 個全部通過。實際啟動 Keel（獨立 userData、暫存統一 Todo 專案）：搜尋「板廠」列出進行中 1、已結束 1；搜尋上個月（2026-11）列出那個月結束的兩筆；點「報價」標籤只剩那筆、下拉選單同步，再點取消；`Done` 分頁 All Time「完成 2 · 取消 1｜聯絡回報 1、採購申請 1」、This Month 1 筆、Last Month 2 筆；手動建立沒填標籤 → 顯示「標籤產生中…」，約 3 秒後檔案標籤為 ADC、AD9257、MAIN板、test pattern（真的呼叫 claude -p，沿用既有的 ADC），畫面自動更新。截圖確認版面。
+- 做了什麼：操作手冊加上「搜尋與回顧」說明、步驟 6 改為搜尋含 Done／點標籤／日期搜尋、步驟 9 加 Done 期間、新增步驟 11 刪除；13 張截圖重新產生。重跑時腳本先整個刪除 `tmp/todo-manual-img` 再重建，資料夾被 VS Code／檔案總管開著時 Windows 擋下建立，主程序錯誤視窗跳到使用者畫面；改成不刪資料夾、只覆寫圖片後重跑成功。

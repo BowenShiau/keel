@@ -7,18 +7,18 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ## [Unreleased]
 
 ### 新增
-- **Settings 頁面**：Project Panel 右上角的 `Settings`。一個頁面依功能分區塊，改了就自動儲存（沒有 Save 按鈕），不合法的值會顯示錯誤並還原。
+- **Settings 頁面**：視窗最上方選單列的 `Settings`（在 `Version` 旁邊），任何畫面都能開。一個頁面依功能分區塊，改了就自動儲存（沒有 Save 按鈕），不合法的值會顯示錯誤並還原。
   - General：期限提醒天數（預設 3 天）。
   - Todo：統一 Todo 專案的資料夾（`Choose Folder`；資料夾沒有 `CLAUDE.md` 時 Keel 會建一份並加進 Project Panel），以及待辦類型清單（一行一個）。
 - **Todo 頁面**：Project Panel 右上角或 Sidebar 的 `Todos`，集中列出所有專案的待辦（存成各專案 `todos/` 底下的 Markdown 檔）。
-  - 最上方顯示待辦總數、逾期、7 天內到期；清單依期限分組（Overdue、Today、Next 7 Days、Later、Report When Done、When Asked、No Due Date）。
-  - 搜尋，並可依類型、份量、標籤、交辦人篩選；`Done` 分頁回顧完成與取消的待辦。
-  - `New Todo` 手動填表：專案與 Task、類型、份量、期限、交辦人、標籤、連結、說明。點一列展開可 `Edit`、改狀態、新增處理紀錄、開啟連結與附件資料夾。
+  - 最上方顯示待辦總數、逾期、7 天內到期；清單依期限分組（Overdue、Today、Next 7 Days、Later、Report When Done、No Due Date）。
+  - 搜尋同時找進行中與已完成的待辦，日期也搜得到（例如輸入 `2026-03`）；可依類型、份量、標籤、交辦人篩選，點清單上的標籤也能直接篩選。`Done` 分頁可選期間（本月、上月、近三個月、今年），並顯示這段期間完成幾筆、各類型多少，方便回顧。
+  - `New Todo` 手動填表：專案與 Task、類型、份量、期限、交辦人、標籤、連結、說明。沒填標籤的話，存檔後 Claude 會在背景補上。點一列展開可 `Edit`、改狀態、新增處理紀錄、開啟連結與附件資料夾、`Delete`（會先警告附件資料夾會一起刪除）。
   - 還沒設定統一 Todo 專案時，頁面上方會提示並可直接 `Choose Folder`。
   - 從待辦開 session：屬於 Task 的按 `Open Session`；只屬於專案的可開未歸類 session（`New Session`），或 `Make Task` 升級成 Task 再開。Claude 會先讀待辦檔，處理紀錄與狀態也會寫回待辦。
   - Project View 新增 Todos 區塊，列出這個專案進行中的待辦與 session 按鈕；`New Todo` 預設為這個專案。
   - **一句話建立**：`New Todo` 表單最上方輸入一句話（例如「王經理說下週三前要跟板廠確認 A 板交期，有點麻煩」），按 `Fill with Claude`，Claude 會填好標題、交辦人、期限、份量、類型與標籤，確認後再按 `Create`。使用你本機的 Claude Code 與自己的訂閱登入（算進訂閱額度，不另外計費），每次約 5 秒；不用也可以手動填。
-- **期限提醒**：Project Panel 上方的 `Reminders` 列出逾期與即將到期（天數在 Settings 設定，預設 3 天）的待辦，點一下直接打開該待辦；沒有就不顯示。之後會一併提醒 Schedule 的期限。
+- **右側面板與期限提醒**：視窗最右邊新增一欄，所有畫面都看得到：上半 `Reminders` 列出逾期與即將到期（天數在 Settings 設定，預設 3 天）的待辦，下半是其他進行中的待辦，點一下直接打開該待辦；附 `New Todo`、`Open Todos`。可以收合成細邊（顯示提醒筆數，有逾期時變黃）。之後會一併顯示 Schedule 的期限。
 
 ### 變更
 - **進度檔格式更新**（為之後的 Wiki 搜尋做準備）：新建的 Task 檔 frontmatter 多了 `type: task` 與 `created`；Claude 寫紀錄時在每天第一筆前加 `#### 日期` 小標題，每筆以「做了什麼／決定／結論／驗證／參考」開頭，「決定」附理由與考慮過的方案；session 中產出的分析文件加上 `type: doc` 的 frontmatter。Project View 展開紀錄時，日期小標題顯示成小標。

@@ -105,42 +105,81 @@ function taskSummary(tasks) {
     .join(' · ');
 }
 
-// 期限提醒：Project Panel 上方，列出逾期與 N 天內到期的待辦（天數在 Settings；Schedule 完成後併入）。沒有就不顯示
-const REMINDER_MAX = 8; // 超過的收成「+N more」，到 Todo 頁面看
-async function renderReminders() {
-  const box = $('reminders');
-  const r = await keel.todoReminders();
-  box.classList.toggle('hidden', !r.items.length);
-  if (!r.items.length) return box.replaceChildren();
-  const today = todayStr();
-  const overdue = r.items.filter((t) => t.due < today).length;
-  const openTodo = (t) => {
-    if (t) todoExpanded.add(todoKey(t));
-    todoTab = 'open';
-    showTodos();
-  };
-  const rows = r.items.slice(0, REMINDER_MAX).map((t) => {
-    const row = el('div', { className: 'reminder-row', title: '在 Todo 頁面打開' },
-      el('span', { className: `reminder-due${t.due < today ? ' warn' : ''}`, textContent: dueText(t) }),
-      el('span', { className: 'reminder-title', textContent: t.title }),
-      el('span', { className: 'reminder-where', textContent: whereText(t) }));
-    row.addEventListener('click', () => openTodo(t));
-    return row;
-  });
-  const more = r.items.length - REMINDER_MAX;
-  box.replaceChildren(...[
-    el('div', { className: 'reminders-head' },
-      el('span', { className: 'reminders-title', textContent: 'Reminders' }),
-      el('span', { className: 'muted', textContent: [overdue && `逾期 ${overdue}`, r.items.length - overdue && `${r.days} 天內到期 ${r.items.length - overdue}`].filter(Boolean).join(' · ') }),
-      el('span', { className: 'spacer' }),
-      button('Open Todos', () => openTodo())),
-    ...rows,
-    more > 0 ? el('div', { className: 'muted reminder-more', textContent: `+${more} more，到 Todo 頁面查看` }) : null,
-  ].filter(Boolean));
+// ---------------- 右側面板：期限提醒 ＋ 進行中的待辦 ----------------
+// 所有畫面都顯示，可收合成一條細邊（狀態存在 localStorage，讀不到就預設展開）。之後 Schedule 的期限也放進來。
+// 資料來自 keel.listTodos()；Todo 頁面重讀時一併更新，回到 Keel 視窗時（最多 10 秒一次）也重讀
+const RP_OTHERS_MAX = 30; // 提醒以外的待辦最多列幾筆，其餘「+N more」
+const RP_KEY = 'keel.rightPanelCollapsed';
+let rpCollapsed = false;
+try { rpCollapsed = localStorage.getItem(RP_KEY) === '1'; } catch { /* 預設展開 */ }
+let rpLoadedAt = 0;
+
+async function renderRightPanel() {
+  rpLoadedAt = Date.now();
+  drawRightPanel(await keel.listTodos());
 }
 
+function toggleRightPanel() {
+  rpCollapsed = !rpCollapsed;
+  try { localStorage.setItem(RP_KEY, rpCollapsed ? '1' : '0'); } catch { /* 只影響下次開啟 */ }
+  drawRightPanel(todoData);
+}
+
+function drawRightPanel(d) {
+  const box = $('right-panel');
+  if (!d) return;
+  todoData = d;
+  const today = todayStr();
+  const overdue = d.reminders.filter((t) => t.due < today).length;
+  box.classList.toggle('collapsed', rpCollapsed);
+  if (rpCollapsed) {
+    const n = d.reminders.length;
+    return box.replaceChildren(
+      button('⟨', toggleRightPanel, { className: 'rp-toggle', title: '展開待辦面板' }),
+      n ? el('div', { className: `rp-badge${overdue ? ' warn' : ''}`, textContent: n, title: `期限提醒 ${n} 筆（逾期 ${overdue}）` }) : null,
+      el('div', { className: 'rp-vertical', textContent: 'Todos' }));
+  }
+  const row = (t) => {
+    const r = el('div', { className: 'rp-row', title: `${t.title}\n${whereText(t)}` },
+      el('div', { className: 'rp-title', textContent: t.title }),
+      el('div', { className: `rp-sub${t.group === 'overdue' || (t.due && t.due < today && /^\d/.test(t.due)) ? ' warn' : ''}`,
+        textContent: [dueText(t), whereText(t)].filter(Boolean).join(' · ') }));
+    r.addEventListener('click', () => openTodoPage({ todo: t }));
+    return r;
+  };
+  const remindKeys = new Set(d.reminders.map(todoKey));
+  const others = d.active.filter((t) => !remindKeys.has(todoKey(t)));
+  const more = others.length - RP_OTHERS_MAX;
+  box.replaceChildren(...[
+    el('div', { className: 'rp-head' },
+      el('span', { className: 'rp-heading', textContent: 'Todos' }),
+      el('span', { className: 'spacer' }),
+      button('↻', () => renderRightPanel(), { className: 'rp-icon', title: '重新讀取' }),
+      button('⟩', toggleRightPanel, { className: 'rp-icon', title: '收合' })),
+    el('div', { className: 'rp-body' }, ...[
+      el('div', { className: 'rp-section' }, 'Reminders',
+        el('span', { className: 'muted rp-count', textContent: d.reminders.length
+          ? [overdue && `逾期 ${overdue}`, d.reminders.length - overdue && `${d.remindDays} 天內 ${d.reminders.length - overdue}`].filter(Boolean).join(' · ')
+          : '沒有' })),
+      ...d.reminders.map(row),
+      el('div', { className: 'rp-section' }, `Open（${d.active.length}）`),
+      ...others.slice(0, RP_OTHERS_MAX).map(row),
+      !d.active.length ? el('div', { className: 'muted rp-empty', textContent: '還沒有待辦。' }) : null,
+      more > 0 ? el('div', { className: 'muted rp-empty', textContent: `+${more} more` }) : null,
+    ].filter(Boolean)),
+    el('div', { className: 'rp-foot' },
+      button('New Todo', () => openTodoPage({ newFor: '' }), { className: 'primary' }),
+      button('Open Todos', () => openTodoPage())),
+  ]);
+}
+
+// 回到 Keel 視窗時重讀（Claude 在 session 裡改了待辦檔也看得到），最多 10 秒一次
+window.addEventListener('focus', () => {
+  if (Date.now() - rpLoadedAt > 10000) renderRightPanel();
+});
+
 async function renderProjects() {
-  renderReminders();
+  renderRightPanel();
   const list = $('project-list');
   const projects = await keel.listProjects();
   list.replaceChildren();
@@ -249,7 +288,7 @@ async function renderSettings(section) {
   if (section) $(`settings-${section}`)?.scrollIntoView();
 }
 
-$('open-settings').addEventListener('click', () => showSettings());
+keel.onOpenSettings(() => showSettings()); // 選單列的 Settings
 $('settings-back').addEventListener('click', () => leaveView('settings-view'));
 
 // ---------------- Todo 頁面 ----------------
@@ -260,15 +299,18 @@ const TODO_STATUS = { open: 'Open', waiting: 'Waiting', done: 'Done', cancelled:
 const TODO_EFFORT = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const TODO_GROUP = {
   overdue: 'Overdue', today: 'Today', next7Days: 'Next 7 Days', later: 'Later',
-  report: 'Report When Done', 'on-request': 'When Asked', none: 'No Due Date',
+  report: 'Report When Done', none: 'No Due Date',
 };
-const DUE_KIND = { date: 'Date', report: 'Report when done', 'on-request': 'When asked', none: 'No due date' };
+const DUE_KIND = { date: 'Date', report: 'Report when done', none: 'No due date' };
 
 let todoData = null; // 最近一次 keel.listTodos() 的結果
 let todoTab = 'open'; // open：進行中＋等回覆；done：完成＋取消
 let todoForm = null; // { mode: 'new' | 'edit', todo? }
 const todoFilter = { q: '', category: '', effort: '', tag: '', assignee: '' };
+let todoPeriod = 'all'; // Done 分頁的期間（依結束日期）
+const TODO_PERIOD = { all: 'All Time', thisMonth: 'This Month', lastMonth: 'Last Month', last3Months: 'Last 3 Months', thisYear: 'This Year' };
 const todoExpanded = new Set(); // 展開的待辦：`${專案路徑}|${名稱}`
+const todoTagging = new Set(); // 手動建立沒填標籤、Claude 正在背景補的待辦 key
 const todoKey = (t) => `${t.projectDir}|${t.name}`;
 
 function showTodos() {
@@ -282,7 +324,6 @@ const todayStr = () => new Date().toLocaleDateString('sv-SE');
 
 function dueText(t) {
   if (t.due === 'report') return 'Report when done';
-  if (t.due === 'on-request') return 'When asked';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t.due)) return '';
   if (t.status === 'done' || t.status === 'cancelled') return t.due;
   const d = dayDiff(t.due, todayStr());
@@ -300,13 +341,37 @@ function todoMatches(t) {
   if (f.tag && !t.tags.includes(f.tag)) return false;
   if (f.assignee && t.assignee !== f.assignee) return false;
   if (!f.q.trim()) return true;
-  const hay = [t.title, t.description, t.assignee, t.category, t.task, t.projectName, ...t.tags, ...t.log.map((l) => l.text)]
-    .join('\n').toLowerCase();
+  // 日期也搜得到：輸入 2026-03 找那個月建立、到期或結束的
+  const hay = [t.title, t.description, t.assignee, t.category, t.task, t.projectName, ...t.tags, ...t.log.map((l) => `${l.date} ${l.text}`),
+    t.created, t.due, t.closed].join('\n').toLowerCase();
   return f.q.trim().toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+}
+
+// Done 分頁的期間篩選：依結束日期（沒有就用更新日期）
+function inPeriod(t, period) {
+  if (period === 'all') return true;
+  const date = t.closed || t.updated;
+  const now = new Date();
+  const month = (d) => d.toLocaleDateString('sv-SE').slice(0, 7);
+  if (period === 'thisMonth') return date.startsWith(month(now));
+  if (period === 'lastMonth') return date.startsWith(month(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
+  if (period === 'last3Months') return date >= new Date(now.getFullYear(), now.getMonth() - 2, 1).toLocaleDateString('sv-SE');
+  return date.startsWith(`${now.getFullYear()}-`);
+}
+
+// 回顧：這段期間完成、取消各幾筆，完成的依類型統計
+function doneSummary(list) {
+  const done = list.filter((t) => t.status === 'done');
+  const byCat = {};
+  for (const t of done) byCat[t.category || '未分類'] = (byCat[t.category || '未分類'] || 0) + 1;
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join('、');
+  return `完成 ${done.length} · 取消 ${list.length - done.length}${cats ? `｜${cats}` : ''}`;
 }
 
 async function renderTodos() {
   todoData = await keel.listTodos();
+  rpLoadedAt = Date.now();
+  drawRightPanel(todoData);
   if (currentView() !== 'todo-view') return;
   const d = todoData;
   const rerender = () => renderTodos();
@@ -339,13 +404,18 @@ async function renderTodos() {
     sel.addEventListener('change', () => { todoFilter[key] = sel.value; drawTodoList(listBox); });
     return sel;
   };
-  const search = el('input', { className: 'task-input todo-search', placeholder: 'Search', value: todoFilter.q });
+  const search = el('input', { className: 'task-input todo-search', placeholder: 'Search（含 Done、日期）', value: todoFilter.q,
+    title: '同時搜尋進行中與已結束的待辦：標題、說明、標籤、交辦人、類型、專案、處理紀錄與日期（例如 2026-03）' });
   search.addEventListener('input', () => { todoFilter.q = search.value; drawTodoList(listBox); });
+  const period = el('select', { className: 'task-input todo-filter', title: '依結束日期篩選' },
+    ...Object.entries(TODO_PERIOD).map(([v, label]) => el('option', { value: v, textContent: label, selected: todoPeriod === v })));
+  period.addEventListener('change', () => { todoPeriod = period.value; drawTodoList(listBox); });
   const tab = (key, label, n) => button(`${label}（${n}）`, () => { todoTab = key; rerender(); },
     { className: `todo-tab${todoTab === key ? ' active' : ''}` });
   const toolbar = el('div', { className: 'todo-toolbar' },
     tab('open', 'Open', d.active.length),
     tab('done', 'Done', d.done.length),
+    todoTab === 'done' ? period : null,
     el('span', { className: 'spacer' }),
     search,
     filterSelect('category', 'All Types', uniq([...d.categories, ...all.map((t) => t.category)])),
@@ -362,7 +432,14 @@ function drawTodoList(box) {
   const d = todoData;
   const rerender = () => renderTodos();
   const nodes = [];
-  if (todoTab === 'open') {
+  if (todoFilter.q.trim()) {
+    // 有搜尋字：不分分頁，進行中的在前、已結束的在後
+    const open = d.active.filter(todoMatches);
+    const closed = d.done.filter(todoMatches);
+    nodes.push(el('div', { className: 'todo-group', textContent: `Search Results（${open.length + closed.length}）· 進行中 ${open.length}、已結束 ${closed.length}` }));
+    nodes.push(...open.map((t) => todoRow(t, rerender)), ...closed.map((t) => todoRow(t, rerender)));
+    if (!open.length && !closed.length) nodes.push(el('div', { className: 'empty', textContent: '沒有符合的待辦。' }));
+  } else if (todoTab === 'open') {
     const shown = d.active.filter(todoMatches);
     for (const g of Object.keys(TODO_GROUP)) {
       const items = shown.filter((t) => t.group === g);
@@ -374,9 +451,10 @@ function drawTodoList(box) {
       nodes.push(el('div', { className: 'empty', textContent: d.active.length ? '沒有符合篩選條件的待辦。' : '還沒有待辦。按 New Todo 建立第一個。' }));
     }
   } else {
-    const shown = d.done.filter(todoMatches);
+    const shown = d.done.filter((t) => inPeriod(t, todoPeriod) && todoMatches(t));
+    if (shown.length) nodes.push(el('div', { className: 'todo-group', textContent: `${TODO_PERIOD[todoPeriod]}：${doneSummary(shown)}` }));
     nodes.push(...shown.map((t) => todoRow(t, rerender)));
-    if (!shown.length) nodes.push(el('div', { className: 'empty', textContent: d.done.length ? '沒有符合篩選條件的待辦。' : '還沒有完成或取消的待辦。' }));
+    if (!shown.length) nodes.push(el('div', { className: 'empty', textContent: d.done.length ? '這段期間沒有符合條件的待辦。' : '還沒有完成或取消的待辦。' }));
   }
   box.replaceChildren(...nodes);
 }
@@ -411,10 +489,11 @@ function todoSessionButtons(t, project, taskNames, rerender) {
   ];
 }
 
-// 從 Project View 打開 Todo 頁面：展開某個待辦，或開 New Todo 表單（預設這個專案）
-function openTodoPage({ todo, newFor } = {}) {
+// 打開 Todo 頁面：展開某個待辦，或開 New Todo 表單（newFor：預設的專案路徑；空字串＝不指定）
+function openTodoPage(opts = {}) {
+  const { todo, newFor } = opts;
   if (todo) todoExpanded.add(todoKey(todo));
-  todoForm = newFor ? { mode: 'new', projectDir: newFor } : todoForm;
+  if ('newFor' in opts) todoForm = { mode: 'new', projectDir: newFor || '' };
   todoTab = 'open';
   showTodos();
 }
@@ -424,6 +503,21 @@ async function todoCall(promise, rerender) {
   if (!r.ok) alert(r.error);
   rerender();
   return r.ok;
+}
+
+// 刪除前警告：待辦檔與附件資料夾會一起刪掉；只有 commit 過才救得回
+async function removeTodo(t, rerender) {
+  if (!confirm([
+    `確定刪除待辦「${t.title}」？`,
+    '',
+    `會一起刪除：`,
+    `・待辦檔 todos/${t.name}.md`,
+    t.hasAttachments ? `・附件資料夾 todos/${t.name}/（裡面的檔案全部刪除）` : '・附件資料夾（目前沒有）',
+    '',
+    '刪除後無法從 Keel 復原，只有 commit 進 git 過才救得回來。只是不做了的話，建議改成 Cancelled。',
+  ].join('\n'))) return;
+  if (await todoCall(keel.deleteTodo(t.projectDir, t.name), () => {})) todoExpanded.delete(todoKey(t));
+  rerender();
 }
 
 const sameDir = (a, b) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
@@ -445,7 +539,15 @@ function todoRow(t, rerender) {
     el('span', { className: 'todo-title', textContent: t.title, title: t.title }),
     status,
     t.error ? el('span', { className: 'badge warn', textContent: '格式錯誤', title: t.error }) : null,
-    el('span', { className: 'todo-tags' }, ...t.tags.map((tag) => el('span', { className: 'todo-tag', textContent: tag }))),
+    el('span', { className: 'todo-tags' }, ...t.tags.map((tag) => {
+      const chip = el('span', { className: `todo-tag${todoFilter.tag === tag ? ' active' : ''}`, textContent: tag, title: `篩選標籤「${tag}」` });
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        todoFilter.tag = todoFilter.tag === tag ? '' : tag; // 再點一次取消
+        renderTodos();
+      });
+      return chip;
+    }), !t.tags.length && todoTagging.has(key) ? el('span', { className: 'todo-tag muted', textContent: '標籤產生中…' }) : null),
     el('span', { className: 'spacer' }),
     el('span', { className: 'todo-meta', textContent: whereText(t), title: t.projectDir }),
     t.category ? el('span', { className: 'todo-meta', textContent: t.category }) : null,
@@ -479,7 +581,8 @@ function todoRow(t, rerender) {
         button('Edit', () => { todoForm = { mode: 'edit', todo: t }; rerender(); }),
         button(t.hasAttachments ? 'Attachments' : 'Create Attachments Folder', () => todoCall(keel.openTodoAttachments(t.projectDir, t.name), rerender),
           { title: `todos/${t.name}/` }),
-        button('Open File', () => keel.openTodoFile(t.projectDir, t.name), { title: `用 VS Code 開啟 todos/${t.name}.md` })),
+        button('Open File', () => keel.openTodoFile(t.projectDir, t.name), { title: `用 VS Code 開啟 todos/${t.name}.md` }),
+        button('Delete', () => removeTodo(t, rerender), { className: 'danger', title: '刪除這個待辦（含附件資料夾）' })),
       t.error ? el('div', { className: 'badge warn', textContent: t.error }) : null,
       el('h4', { textContent: '說明' }),
       el('div', { className: `task-text${t.description ? '' : ' muted'}`, textContent: t.description || '（沒有說明）' }),
@@ -587,6 +690,12 @@ function todoFormView(rerender) {
     const r = editing ? await keel.updateTodo(t.projectDir, t.name, fields) : await keel.createTodo(project.value, fields);
     if (!r.ok) return alert(r.error);
     if (!editing) todoExpanded.add(`${project.value}|${r.name}`);
+    if (r.tagging) {
+      // 主程序在背景請 Claude 補標籤，補好會送 todos:changed；兩分鐘還沒好就不再顯示「產生中」
+      const key = `${project.value}|${r.name}`;
+      todoTagging.add(key);
+      setTimeout(() => { if (todoTagging.delete(key) && currentView() === 'todo-view') renderTodos(); }, 120000);
+    }
     todoForm = null;
     rerender();
   };
@@ -618,6 +727,12 @@ function todoFormView(rerender) {
   });
   return form;
 }
+
+// 主程序改了待辦（目前是背景補好標籤）：重讀
+keel.onTodosChanged(() => {
+  if (currentView() === 'todo-view') renderTodos();
+  else renderRightPanel();
+});
 
 $('open-todos').addEventListener('click', showTodos);
 $('sidebar-todos').addEventListener('click', showTodos);

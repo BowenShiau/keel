@@ -6,7 +6,7 @@ const YAML = require('yaml');
 const STATUSES = ['open', 'waiting', 'done', 'cancelled'];
 const ACTIVE = ['open', 'waiting']; // 還沒結束、要算進統計與提醒的
 const EFFORTS = ['easy', 'normal', 'hard'];
-const DUE_KINDS = ['report', 'on-request']; // 做完回報、被問到再做；其餘是日期
+const DUE_KINDS = ['report']; // 做完回報；其餘是日期（2026-12-20 移除 on-request「被問到再做」，舊檔讀進來當 report）
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // 檔名不能用的字元，以及 Windows 不接受的結尾空白與句點
 const INVALID_CHARS = /[\\/:*?"<>|\r\n\t]/g;
@@ -28,7 +28,7 @@ function check(fields) {
   if (fields.status != null && !STATUSES.includes(fields.status)) throw new Error(`不明的狀態：${fields.status}`);
   if (fields.effort != null && fields.effort !== '' && !EFFORTS.includes(fields.effort)) throw new Error(`不明的份量：${fields.effort}`);
   if (fields.due != null && fields.due !== '' && !DATE.test(fields.due) && !DUE_KINDS.includes(fields.due)) {
-    throw new Error(`期限要是日期（YYYY-MM-DD）、report 或 on-request：${fields.due}`);
+    throw new Error(`期限要是日期（YYYY-MM-DD）或 report：${fields.due}`);
   }
 }
 
@@ -59,6 +59,7 @@ function parseTodo(name, text) {
       if (k === 'type' || data[k] == null) continue;
       todo[k] = Array.isArray(todo[k]) ? [].concat(data[k]).map(String) : String(data[k]);
     }
+    if (todo.due === 'on-request') todo.due = 'report'; // 已移除的「被問到再做」併入做完回報
   } catch (e) {
     todo.error = `frontmatter 無法解析：${e.message}`;
   }
@@ -167,6 +168,13 @@ function updateTodo(projectDir, name, fields) {
   fs.writeFileSync(file, front + body);
 }
 
+// 刪除待辦檔與附件資料夾 todos/<名稱>/（畫面先讓使用者確認）
+function deleteTodo(projectDir, name) {
+  if (path.basename(name) !== name) throw new Error(`不合法的名稱：${name}`);
+  fs.rmSync(todoFile(projectDir, name));
+  fs.rmSync(path.join(todosDir(projectDir), name), { recursive: true, force: true });
+}
+
 // 在「## 處理紀錄」最後加一行「- YYYY-MM-DD：內容」
 function addLog(projectDir, name, entry) {
   entry = String(entry || '').replace(/\s*\r?\n\s*/g, ' ').trim();
@@ -199,7 +207,7 @@ function bounds(now, remindDays) {
 }
 
 // 進行中、等回覆的待辦依期限分組；完成、取消的不列入（見 Done 列表）
-const GROUPS = ['overdue', 'today', 'next7Days', 'later', 'report', 'on-request', 'none'];
+const GROUPS = ['overdue', 'today', 'next7Days', 'later', 'report', 'none'];
 function groupKey(todo, b) {
   if (DUE_KINDS.includes(todo.due)) return todo.due;
   if (!DATE.test(todo.due)) return 'none';
@@ -259,13 +267,33 @@ function parsePrompt({ now = new Date(), tags = [] } = {}) {
     '把使用者的一句話拆成待辦欄位，只輸出結構化結果。',
     `今天是 ${dateStr(now)}（星期${WEEKDAYS[now.getDay()]}），一週從星期一開始；「下週三」＝下一個星期一開始那週的星期三。`,
     '- title：簡短的動作句，20 字以內。',
-    '- assignee：交辦這件事的人（例：「王經理說…」→ 王經理）；只是「有人問起再做」裡的那個人不算交辦人；沒提到就空字串。',
-    '- due：日期換算成 YYYY-MM-DD；「做完回報」類 → report；「有人問起再做」類 → on-request；沒提到 → 空字串。',
+    '- assignee：交辦這件事的人（例：「王經理說…」→ 王經理）；只是「有人問起再做」裡會來問的人不算交辦人；沒提到就空字串。',
+    '- due：日期換算成 YYYY-MM-DD；「做完回報」「有人問起再做」這類沒有日期的 → report；沒提到 → 空字串。',
     '- effort：easy 簡單、normal 普通、hard 麻煩（「有點麻煩」「很花時間」→ hard）；沒提到 → normal。',
     '- category：從清單選最符合的動作類型；都不符合就空字串。',
     `- tags：主題與關鍵字（零件、廠商、板子編號…）2–4 個；既有標籤：${tags.length ? tags.join(', ') : '（無）'}。意思相同時一定用既有標籤，不要造同義詞。`,
   ].join('\n');
 }
+
+// 手動建立沒填標籤時，存檔後請 Claude 補標籤（main.js 的 autoTag）
+function tagSchema() {
+  return {
+    type: 'object',
+    properties: { tags: { type: 'array', items: { type: 'string' } } },
+    required: ['tags'],
+    additionalProperties: false,
+  };
+}
+
+function tagPrompt({ tags = [] } = {}) {
+  return [
+    '替這筆待辦產生標籤，只輸出結構化結果。',
+    `- tags：主題與關鍵字（零件、廠商、板子編號、文件名稱…）2–4 個；既有標籤：${tags.length ? tags.join(', ') : '（無）'}。意思相同時一定用既有標籤，不要造同義詞。`,
+    '- 不要用動作或類型當標籤（例如「聯絡」「採購」「文件」），那些已經在類型欄位。',
+  ].join('\n');
+}
+
+const normalizeTags = (tags) => [...new Set((Array.isArray(tags) ? tags : []).map((v) => (v == null ? '' : String(v).trim())).filter(Boolean))];
 
 // Claude 的結果再檢查一次：schema 的 format 不強制、enum 大小寫可能不同；不合的清空
 function normalizeParsed(data, categories) {
@@ -279,7 +307,7 @@ function normalizeParsed(data, categories) {
     due: DATE.test(due) || DUE_KINDS.includes(due) ? due : '',
     effort: EFFORTS.includes(effort) ? effort : 'normal',
     category: categories.includes(category) ? category : '',
-    tags: [...new Set((Array.isArray(data.tags) ? data.tags : []).map(s).filter(Boolean))],
+    tags: normalizeTags(data.tags),
   };
 }
 
@@ -294,7 +322,7 @@ function sessionPrompt(name) {
 
 module.exports = {
   STATUSES, EFFORTS, DUE_KINDS, GROUPS,
-  todosDir, parseTodo, readTodos, readAllTodos, createTodo, updateTodo, addLog,
+  todosDir, parseTodo, readTodos, readAllTodos, createTodo, updateTodo, addLog, deleteTodo,
   groupByDue, summarize, reminders, doneTodos, sessionPrompt,
-  parseSchema, parsePrompt, normalizeParsed,
+  parseSchema, parsePrompt, normalizeParsed, tagSchema, tagPrompt, normalizeTags,
 };

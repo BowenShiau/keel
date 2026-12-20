@@ -45,7 +45,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
-// 視窗上方的選單：只有 Version，列出開發者、版本號與版本日期（來自 package.json）
+// 視窗上方的選單：Version（開發者、版本號與版本日期，來自 package.json）＋ Settings（任何畫面都能開設定頁）
 function createMenu() {
   const info = (label) => ({ label, enabled: false });
   Menu.setApplicationMenu(Menu.buildFromTemplate([{
@@ -55,6 +55,9 @@ function createMenu() {
       info(`Version: ${pkg.version}`),
       info(`Date: ${pkg.versionDate}`),
     ],
+  }, {
+    label: 'Settings',
+    click: () => send('menu:settings'),
   }]));
 }
 
@@ -128,28 +131,17 @@ function collectTodos() {
   return { view, todoProject, projects, all };
 }
 
-// Project Panel 的期限提醒：逾期與 remindDays 天內到期（Schedule 完成後併入）
-ipcMain.handle('todos:reminders', () => {
-  const { view, all } = collectTodos();
-  return { days: view.remindDays, items: todos.reminders(all, new Date(), view.remindDays) };
-});
-
-// 一句話建立：背景跑一次 claude -p，把一句話拆成待辦欄位（D13，查證與實測見 tasks/Todo.md）
+// 背景跑一次 claude -p 拿結構化結果（一句話建立、補標籤共用；D13，查證與實測見 tasks/Todo.md）
 // - 只用使用者自己的訂閱登入：移除 ANTHROPIC_API_KEY（-p 模式下它優先於訂閱登入，會改成 API 計費）
 // - --setting-sources ""：不載入使用者的 CLAUDE.md 與設定（實測不加會帶入全域 CLAUDE.md）
 // - --tools ""、--no-session-persistence：純文字任務、不留 session；--json-schema 的結果在 structured_output
-ipcMain.handle('todos:parse', (_e, sentence) => {
-  const text = String(sentence || '').trim();
-  if (!text) return { ok: false, error: '請先輸入一句話' };
-  const { view, all } = collectTodos();
-  const categories = view.todo.categories;
-  const tags = [...new Set(all.flatMap((t) => t.tags))];
+function askClaude(schema, systemPrompt, text) {
   const args = [
     '-p', '--output-format', 'json',
-    '--json-schema', JSON.stringify(todos.parseSchema(categories)),
+    '--json-schema', JSON.stringify(schema),
     '--tools', '', '--no-session-persistence', '--setting-sources', '',
     '--model', 'haiku',
-    '--system-prompt', todos.parsePrompt({ tags }),
+    '--system-prompt', systemPrompt,
     text,
   ];
   const env = { ...process.env };
@@ -169,11 +161,39 @@ ipcMain.handle('todos:parse', (_e, sentence) => {
         return resolve({ ok: false, error: (err || out || 'claude 沒有輸出').trim().slice(0, 500) });
       }
       // 未登入等錯誤也會以 result 文字回來，is_error 為 true
-      if (r.is_error || !r.structured_output) return resolve({ ok: false, error: String(r.result || 'Claude 沒有產生欄位，請再試一次或手動填寫。').slice(0, 500) });
-      resolve({ ok: true, fields: todos.normalizeParsed(r.structured_output, categories) });
+      if (r.is_error || !r.structured_output) return resolve({ ok: false, error: String(r.result || 'Claude 沒有產生結果，請再試一次或手動填寫。').slice(0, 500) });
+      resolve({ ok: true, data: r.structured_output });
     });
   });
+}
+
+const existingTags = (all) => [...new Set(all.flatMap((t) => t.tags))];
+
+// 一句話建立：把一句話拆成待辦欄位
+ipcMain.handle('todos:parse', async (_e, sentence) => {
+  const text = String(sentence || '').trim();
+  if (!text) return { ok: false, error: '請先輸入一句話' };
+  const { view, all } = collectTodos();
+  const categories = view.todo.categories;
+  const r = await askClaude(todos.parseSchema(categories), todos.parsePrompt({ tags: existingTags(all) }), text);
+  return r.ok ? { ok: true, fields: todos.normalizeParsed(r.data, categories) } : r;
 });
+
+// 手動建立時沒填標籤：存檔後在背景請 Claude 補上（不讓使用者等），補好通知畫面重讀；失敗就維持沒有標籤
+async function autoTag(dir, name) {
+  const t = todos.readTodos(dir).find((x) => x.name === name);
+  if (!t || t.tags.length) return;
+  const { all } = collectTodos();
+  const r = await askClaude(todos.tagSchema(), todos.tagPrompt({ tags: existingTags(all) }),
+    [`標題：${t.title}`, t.category && `類型：${t.category}`, t.description && `說明：${t.description}`].filter(Boolean).join('\n'));
+  const fresh = todos.readTodos(dir).find((x) => x.name === name);
+  const tags = r.ok ? todos.normalizeTags(r.data.tags) : [];
+  if (!fresh || fresh.tags.length || !tags.length) return; // 期間被刪除或使用者已自己填了
+  try {
+    todos.updateTodo(dir, name, { tags });
+    send('todos:changed');
+  } catch { /* 檔案被改壞等：不補 */ }
+}
 
 // Project View 的 Todo 區塊：這個專案進行中、等回覆的待辦（依期限排序）＋ 已結束的數量
 ipcMain.handle('todos:project', (_e, dir) => {
@@ -195,21 +215,28 @@ ipcMain.handle('todos:list', () => {
     active: todos.GROUPS.flatMap((g) => groups[g].map((t) => ({ ...t, group: g }))),
     done: todos.doneTodos(all),
     summary: todos.summarize(all),
+    reminders: todos.reminders(all, new Date(), view.remindDays),
+    remindDays: view.remindDays,
     projects,
     todoProject,
     todoProjectOk: view.todoProjectOk,
     categories: view.todo.categories,
   };
 });
+// 回傳 tagging: true 表示沒填標籤、正在背景補
 ipcMain.handle('todos:create', (_e, dir, fields) => {
   try {
-    return { ok: true, name: todos.createTodo(dir, fields) };
+    const name = todos.createTodo(dir, fields);
+    const tagging = !todos.normalizeTags(fields.tags).length;
+    if (tagging) autoTag(dir, name);
+    return { ok: true, name, tagging };
   } catch (err) {
     return { ok: false, error: err.message };
   }
 });
 ipcMain.handle('todos:update', (_e, dir, name, fields) => attempt(() => todos.updateTodo(dir, name, fields)));
 ipcMain.handle('todos:addLog', (_e, dir, name, entry) => attempt(() => todos.addLog(dir, name, entry)));
+ipcMain.handle('todos:delete', (_e, dir, name) => attempt(() => todos.deleteTodo(dir, name)));
 ipcMain.handle('todos:open', (_e, dir, name) => openInVSCode(path.join(todos.todosDir(dir), `${name}.md`)));
 // 附件資料夾 todos/<待辦名稱>/：還沒有就建立再開
 ipcMain.handle('todos:attachments', (_e, dir, name) => {
