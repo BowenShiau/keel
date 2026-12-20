@@ -1,7 +1,7 @@
 ---
 type: task
-status: Active
-summary: Todo 功能完成；New Todo 改為獨立小視窗；待使用者試用
+status: Done
+summary: Todo 功能開發完成，使用者測試沒問題；之後 Schedule 完成時把期限併入右側面板
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -13,21 +13,22 @@ updated: 2026-12-20
 
 ## 現況與結論
 
-- **開發項目全部完成**（2026-12-20，本 session）：待辦檔格式與資料層（`src/todos.js`）、Settings 頁（`src/settings.js`）、Todo 頁面（統計、分組、搜尋篩選、`New Todo`／`Edit`、處理紀錄、連結與附件、`Done`）、右側面板（期限提醒＋進行中的待辦，所有畫面都顯示）、Settings 在選單列、Project View 的 Todos 區塊與 session 按鈕、一句話建立（`Fill with Claude`）、Keel 規則 v3 的待辦格式、使用說明（`docs/guide.md`）。`npm test` 50 個全部通過，各階段都實際開 Keel 驗證過。
-- 規格與用詞見 `docs/glossary.md`「Todo（待辦）」「設定（Settings）」「期限提醒（Reminders）」；使用方式見 `docs/guide.md`「Todo（待辦）」「Settings」；決策見 README「試了什麼／結論」2026-12-20 各條。
-- 重點規則：
-  - 存放：屬於專案 → `<專案>/todos/<建立日期>-<標題>.md`；不屬於既有專案（提醒類與需要 session 的都算）→ 統一 Todo 專案（Settings 指定），它的待辦也有 session 按鈕。
-  - 分組用「7 天內」（`Next 7 Days`＝明天到第 7 天），統計 `Due in 7 Days`＝今天＋7 天內。
-  - 一句話建立：`claude -p`＋Haiku＋只用訂閱登入（移除 `ANTHROPIC_API_KEY`、`--setting-sources ""`），專案／Task 不交給 Claude。
-  - Keel 規則改版到 v3：既有專案（keel、AP2、AP2/MAIN、DWTEK）要重開 Keel 後各按一次 `Update CLAUDE.md`。
-- 暫定、可再調整：待辦建立後不能換專案；不監看 `todos/`（外部改動按 `Refresh`）；提醒最多 8 列；`Make Task` 用標題當 Task 名稱。
-- 尚未驗證：真的開 session 後 Claude 是否照 prompt／規則寫回待辦檔；一句話建立在未登入或找不到 `claude` 時的錯誤訊息；`Choose Folder` 對話框、開連結與附件資料夾的實際效果。
-- 之後：Schedule 完成後把它的期限併入右側面板的 `Reminders`。Task 狀態等使用者實際試用後再決定是否改成 Done。
+- **完成**（2026-12-20，session a3dce912）：使用者照操作手冊測試沒問題，Task 結束。
+- 做好的功能：
+  - 待辦檔與資料層（`src/todos.js`）：`<專案>/todos/<建立日期>-<標題>.md`，frontmatter 見 `docs/glossary.md`「Todo」。
+  - Settings（選單列，`src/settings.js`）：期限提醒天數、統一 Todo 專案（`Use Default`＝`文件\Keel Todo`，或 `Choose Folder`）、類型清單。
+  - Todo 頁面：統計（Open、Overdue、Due in 7 Days）、依期限分組、搜尋（含已結束與日期）、篩選與點標籤篩選、展開後處理紀錄／連結／附件／Edit／Delete、`Done` 分頁期間篩選與統計。
+  - New Todo 獨立小視窗（永遠在最上層，✕／Esc 只收起來）：手動填表或一句話建立（`claude -p`＋Haiku，只用訂閱登入）；存檔後 Claude 在背景補充標籤（保留使用者填的）。
+  - 右側面板（所有畫面）：期限提醒＋進行中的待辦。
+  - Project View 的 Todos 區塊與 session 按鈕（`Open Session`／`New Session`／`Make Task`），從待辦開的 session 會照格式寫回待辦檔。
+  - Keel 規則 v4 含待辦格式；使用說明見 `docs/guide.md`，決策見 README「試了什麼／結論」2026-12-20 各條。
+- 暫定、之後可再調整：待辦建立後不能換專案；不監看 `todos/`（右側面板回到視窗時重讀，Todo 頁面按 `Refresh`）；提醒以外最多列 30 筆；標籤補到總共 4 個。
+- 之後：Schedule 完成時，把它的期限併入右側面板的 `Reminders`（Task／subtask 結束日、milestone）。
 
 ## 紀錄
 
 
-### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 完成 Todo 全部開發（資料層、Settings、Todo 頁面、期限提醒、Project View 區塊、一句話建立、Keel 規則 v3、使用說明），並把 Settings 移到選單列、待辦放右側面板
+### 2026-12-20 12:03 · session a3dce912-569e-41e6-b8e9-93e5fabc5410 · 完成 Todo 功能開發與測試（資料層、Settings、Todo 頁面、右側面板、New Todo 小視窗、一句話建立與標籤補充、Project View 區塊、Keel 規則 v4、使用說明）
 
 #### 2026-12-20
 - 做了什麼：依 glossary 規格與現有程式（`src/tasks.js`、`projects.js`；目前只有 `projects.json`、沒有設定頁）整理出 15 個開發項目，分資料層、設定、介面、Claude 與提醒四組。
@@ -102,3 +103,6 @@ updated: 2026-12-20
 - 做了什麼：`autoTag` 每筆建立後都執行，prompt 帶「使用者已填」只要求補缺少的（`tagPrompt` 加 `given`），用 `mergeTags` 合併（使用者的全部保留在前、補到總共 4 個、大小寫不同算重複、自己填超過的不刪），完成後送 `todos:changed { tagged }` 讓畫面拿掉提示；畫面有填標籤時顯示「標籤補充中…」；處理補標籤比建立通知先到的情況。＋1 測試。glossary、guide、CHANGELOG、README、操作手冊已更新。
 - 驗證：`npm test` 54 個全部通過。實際啟動 Keel：小視窗填標籤「板廠」建立 → 主視窗顯示「板廠」與「標籤補充中…」，約 5 秒後檔案標籤為 板廠、PCB、報價、A板（沿用既有的 PCB、報價），提示消失（真的呼叫 claude -p）。
 - 做了什麼：操作手冊截圖重新產生（截圖腳本改成在 New Todo 小視窗裡填表、截圖：03 手動填寫與 05 一句話建立是小視窗本身，04 是建立後主視窗展開新待辦並顯示「標籤補充中…」），圖說同步更新。
+- 驗證：使用者表示 Todo 功能測試起來沒問題（依操作手冊 `tmp/Todo-操作手冊.md`）。
+- 決定（使用者）：Todo 開發到此結束並存檔，Task 改為 Done。
+- 結論（回答使用者）：搜尋列的 `All Assignees` 是依「交辦人」欄位篩選；Claude 提議可改成較直白的名稱，使用者未要求更改，維持原樣。
