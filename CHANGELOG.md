@@ -6,9 +6,12 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### 新增
 - **Settings 頁面**：視窗最上方選單列的 `Settings`（在 `Version` 旁邊），任何畫面都能開。一個頁面依功能分區塊，改了就自動儲存（沒有 Save 按鈕），不合法的值會顯示錯誤並還原。
   - General：期限提醒天數（預設 3 天）。
+  - Remote：遠端操作的時限（預設 12 小時）。
   - Todo：統一 Todo 專案的資料夾（`Use Default` 直接用預設的 `文件\Keel Todo`，或 `Choose Folder` 自己選；資料夾沒有 `CLAUDE.md` 時 Keel 會建一份並加進 Project Panel），以及待辦類型清單（一行一個）。
 - **Todo 頁面**：Project Panel 右上角或 Sidebar 的 `Todos`，集中列出所有專案的待辦（存成各專案 `todos/` 底下的 Markdown 檔）。
   - 最上方顯示待辦總數、逾期、7 天內到期；清單依期限分組（Overdue、Today、Next 7 Days、Later、Report When Done、No Due Date）。
@@ -69,6 +72,7 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 移除
 - `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
 
-[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/BowenShiau/keel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/BowenShiau/keel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/BowenShiau/keel/tree/v0.1.0
