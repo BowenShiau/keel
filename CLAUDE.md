@@ -39,7 +39,7 @@ Keel 是一個開源的桌面 IDE，目標、決策紀錄與待釐清問題見 `
 ## 可參考的外部成果（作者本機，非本 repo）
 - `myClaude/cc-status-dashboard`：列出工作資料夾狀態、一鍵開 Claude；讀 `~/.claude/projects` 的做法可供 Project Panel 參考。只讀不改。
 
-<!-- keel:start（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->
+<!-- keel:start v3（這段由 Keel 管理，更新規則時會整段改寫；要停用就整段刪掉） -->
 ## Keel：Task 與進度檔
 
 - 這個專案用 Keel 管理工作：每個 Task 一份進度檔 `tasks/<Task 名稱>.md`，總覽在 `tasks/_index.md`（Keel 自動產生，不手動編輯、不進 git）。
@@ -51,4 +51,10 @@ Keel 是一個開源的桌面 IDE，目標、決策紀錄與待釐清問題見 `
   - session 底下每天第一筆紀錄前加 `#### YYYY-MM-DD`。每筆紀錄以 `做了什麼：`、`決定：`、`結論：`、`驗證：`、`參考：` 其中之一開頭；`決定：` 寫出理由與考慮過的其他方案。
 - 在 session 中產出的分析、評估等文件（不是進度檔），開頭加 frontmatter：`type: doc`、`created`、`updated`、`task`（哪個 Task 產生的）、`session`（UUID，選填）、`tags`；並在進度檔紀錄裡寫出它的路徑。
 - 每得出一個結論就寫回對應的進度檔，並更新 frontmatter。不屬於任何 Task 的工作，先問使用者要歸到哪個 Task 或開新 Task。
+
+## Keel：待辦（Todo）
+
+- 每筆待辦一份 `todos/<建立日期>-<標題>.md`。frontmatter：`type: todo`、`title`、`status`（open / waiting / done / cancelled）、`assignee`（交辦人）、`due`（YYYY-MM-DD、`report` 做完回報、`on-request` 被問到再做，或留空）、`effort`（easy / normal / hard）、`category`、`task`（選填，這個專案的 Task 名稱）、`tags`、`links`、`created`、`updated`、`closed`（完成或取消的日期）。內文：`## 說明` → `## 處理紀錄`（每行 `- YYYY-MM-DD：內容`，新的在後）。
+- 處理待辦時，把重點加進 `## 處理紀錄`；等對方回覆把 `status` 改成 `waiting`，做完改成 `done` 並填 `closed`，同時更新 `updated`。
+- 使用者要你新增待辦時照這個格式建檔，標籤優先沿用其他待辦已有的；不屬於這個專案的待辦不要放這裡，先問使用者。
 <!-- keel:end -->
