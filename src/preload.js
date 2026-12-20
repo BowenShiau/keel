@@ -53,6 +53,17 @@ contextBridge.exposeInMainWorld('keel', {
   onData: (fn) => ipcRenderer.on('pty:data', (_e, id, d) => fn(id, d)),
   onExit: (fn) => ipcRenderer.on('pty:exit', (_e, id, code) => fn(id, code)),
 
+  startRemote: (id) => ipcRenderer.invoke('remote:start', id),
+  remoteInfo: (id) => ipcRenderer.invoke('remote:info', id),
+  stopRemote: (id) => ipcRenderer.invoke('remote:stop', id),
+  onRemoteChanged: (fn) => ipcRenderer.on('remote:changed', (_e, id, info) => fn(id, info)),
+  // 手機連入時主程序要目前畫面：fn(id) 回傳 { data, cols, rows }
+  onRemoteSnapshot: (fn) => ipcRenderer.on('remote:snapshot', async (_e, id, req) => {
+    let snap = null;
+    try { snap = await fn(id); } catch { /* 送 null，手機只收之後的輸出 */ }
+    ipcRenderer.send('remote:snapshot', req, snap);
+  }),
+
   saveImage: (bytes, ext) => ipcRenderer.invoke('image:save', { bytes, ext }),
   // 拖曳進來的檔案取本機路徑（Electron 32 起 File.path 已移除）
   pathForFile: (file) => webUtils.getPathForFile(file),

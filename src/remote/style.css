@@ -1,0 +1,107 @@
+/* 手機網頁；顏色沿用 Keel 的深色主題（src/renderer/style.css） */
+:root {
+  --bg: #1e1e1e;
+  --panel: #252526;
+  --border: #3c3c3c;
+  --text: #d4d4d4;
+  --muted: #8a8a8a;
+  --accent: #0e639c;
+  --ok: #89d185;
+  --error: #f48771;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Microsoft JhengHei UI", sans-serif;
+  font-size: 16px;
+}
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.error { color: var(--error); min-height: 1.4em; }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: #3a3d41;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  touch-action: manipulation; /* 連點不會觸發放大 */
+}
+button:active { background: #45494e; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---- PIN、結束畫面 ---- */
+#pin-view, #end-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100%;
+  padding: 24px 16px;
+  text-align: center;
+}
+h1 { font-size: 22px; margin: 0; }
+#pin-form { display: flex; gap: 8px; }
+#pin {
+  width: 9em;
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+/* ---- 操作畫面：上方狀態列、中間 terminal、下方按鈕與輸入框 ---- */
+#term-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh; /* 手機鍵盤彈出時跟著縮 */
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.bar button { padding: 4px 10px; font-size: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.spacer { flex: 1; }
+
+/* terminal 照電腦的欄數排版，比螢幕寬時可左右捲動 */
+#term-scroll { flex: 1; min-height: 0; overflow: auto; }
+#term { display: inline-block; padding: 4px; }
+
+.controls {
+  border-top: 1px solid var(--border);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.keys { display: flex; gap: 6px; overflow-x: auto; }
+.keys button { flex: 1 0 auto; padding: 10px 12px; }
+.composer { display: flex; gap: 8px; align-items: flex-end; }
+#text {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  scrollbar-width: none; /* 單行時不顯示捲軸箭頭 */
+  resize: none;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+}

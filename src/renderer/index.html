@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
   <title>Keel</title>
   <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="style.css">
@@ -58,6 +58,7 @@
         <span id="project-name" class="project-name"></span>
         <button id="project-path" class="path" title="在檔案總管開啟"></button>
         <span class="spacer"></span>
+        <button id="remote" class="hidden" title="讓手機或其他電腦用瀏覽器操作這個 session">Remote</button>
         <button id="commit-push" class="hidden" title="請 Claude 更新進度檔，再 commit 並 push（不關閉 session）">Commit &amp; Push</button>
         <button id="end-session" class="hidden" title="請 Claude 整理進度檔、commit 並 push，完成後再關閉">End Session</button>
         <button id="new-session">New Session</button>
@@ -82,12 +83,18 @@
   </section>
  </div>
 
+  <!-- 遠端操作：連結、QR code、PIN、連線紀錄；關掉面板不會停止遠端 -->
+  <div id="remote-overlay" class="overlay hidden">
+    <div id="remote-panel" class="remote-panel"></div>
+  </div>
+
   <!-- 右側面板：期限提醒 ＋ 進行中的待辦，所有畫面都顯示，可收合（之後併入 Schedule） -->
   <aside id="right-panel"></aside>
  </div>
 
   <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../../node_modules/@xterm/addon-serialize/lib/addon-serialize.js"></script>
   <script src="shared.js"></script>
   <script src="renderer.js"></script>
 </body>

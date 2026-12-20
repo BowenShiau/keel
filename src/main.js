@@ -13,6 +13,9 @@ const rules = require('./rules');
 const linked = require('./linked');
 const { SettingsStore, prepareTodoProject } = require('./settings');
 const todos = require('./todos');
+const { RemoteSession, pageFiles } = require('./remote');
+const { startTunnel, INSTALL_COMMAND } = require('./tunnel');
+const QRCode = require('qrcode');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
 function findClaude() {
@@ -475,9 +478,13 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
     env: extra.env,
   });
   sessions.set(id, term);
-  term.onData((data) => send('pty:data', id, data));
+  term.onData((data) => {
+    send('pty:data', id, data);
+    remotes.get(id)?.remote.output(data);
+  });
   term.onExit(({ exitCode }) => {
     sessions.delete(id);
+    stopRemote(id, 'session-ended');
     send('pty:exit', id, exitCode);
   });
   return { id, sessionId };
@@ -485,11 +492,96 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
 
 ipcMain.on('pty:input', (_e, id, data) => sessions.get(id)?.write(data));
 ipcMain.on('pty:resize', (_e, id, cols, rows) => {
-  if (cols > 0 && rows > 0) sessions.get(id)?.resize(cols, rows);
+  if (cols > 0 && rows > 0) {
+    sessions.get(id)?.resize(cols, rows);
+    remotes.get(id)?.remote.resize(cols, rows);
+  }
 });
 ipcMain.handle('session:kill', (_e, id) => {
+  stopRemote(id, 'session-ended');
   try { sessions.get(id)?.kill(); } catch { /* 已結束 */ }
   sessions.delete(id);
+});
+
+// ---- 遠端操作（Remote）：每個 session 一個本機伺服器 ＋ Quick Tunnel，見 src/remote.js、src/tunnel.js ----
+const remotes = new Map(); // session id → { remote, tunnel, url, qr, expiresAt, logs }
+const remoteStarting = new Map(); // session id → 啟動中的 Promise（連按兩次不會開兩個）
+
+function remoteInfo(id) {
+  const r = remotes.get(id);
+  if (!r) return null;
+  return { url: r.url, qr: r.qr, pin: r.remote.pin, state: r.remote.state, expiresAt: r.expiresAt, logs: r.logs };
+}
+
+const remoteChanged = (id) => send('remote:changed', id, remoteInfo(id));
+
+async function startRemote(id) {
+  const term = sessions.get(id);
+  if (!term) throw new Error('session 已結束');
+  const expiresInMs = settings.get().remote.hours * 3600_000; // Settings 的 Remote 區塊；改了只影響之後開的
+  const remote = new RemoteSession({
+    write: (data) => term.write(data),
+    snapshot: () => requestSnapshot(id),
+    files: pageFiles(),
+    expiresInMs,
+  });
+  await remote.start();
+  let tunnel;
+  try {
+    tunnel = await startTunnel(remote.port);
+  } catch (err) {
+    remote.stop();
+    throw err;
+  }
+  remote.allowOrigin(tunnel.url);
+  const url = `${tunnel.url}/${remote.token}/`;
+  const r = { remote, tunnel, url, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }), expiresAt: Date.now() + expiresInMs, logs: [] };
+  remotes.set(id, r);
+  remote.on('state', () => remoteChanged(id));
+  remote.on('log', (entry) => {
+    r.logs.push({ ...entry, time: entry.time.getTime() });
+    remoteChanged(id);
+  });
+  remote.once('stopped', () => {
+    tunnel.stop();
+    if (remotes.get(id) === r) remotes.delete(id);
+    remoteChanged(id);
+  });
+  tunnel.on('exit', () => remote.stop('tunnel'));
+  return remoteInfo(id);
+}
+
+function stopRemote(id, reason) {
+  remotes.get(id)?.remote.stop(reason);
+}
+
+ipcMain.handle('remote:start', async (_e, id) => {
+  if (remotes.has(id)) return remoteInfo(id);
+  if (!remoteStarting.has(id)) remoteStarting.set(id, startRemote(id).finally(() => remoteStarting.delete(id)));
+  try {
+    return await remoteStarting.get(id);
+  } catch (err) {
+    return { error: err.message, install: err.code === 'NO_CLOUDFLARED' ? INSTALL_COMMAND : null };
+  }
+});
+ipcMain.handle('remote:info', (_e, id) => remoteInfo(id));
+ipcMain.handle('remote:stop', (_e, id) => stopRemote(id, 'stop'));
+
+// 手機連入時，向畫面要目前 terminal 的快照（@xterm/addon-serialize）
+let nextSnapshot = 1;
+const snapshotWaiters = new Map();
+function requestSnapshot(id) {
+  const req = nextSnapshot++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { snapshotWaiters.delete(req); reject(new Error('snapshot timeout')); }, 5000);
+    snapshotWaiters.set(req, (snap) => { clearTimeout(timer); resolve(snap); });
+    send('remote:snapshot', id, req);
+  });
+}
+ipcMain.on('remote:snapshot', (_e, req, snap) => {
+  const done = snapshotWaiters.get(req);
+  snapshotWaiters.delete(req);
+  done?.(snap);
 });
 
 // Composer 貼上的圖片存到系統暫存資料夾，回傳路徑讓 Claude 讀取
@@ -516,6 +608,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  for (const id of remotes.keys()) stopRemote(id, 'quit');
   for (const term of sessions.values()) {
     try { term.kill(); } catch { /* 已結束 */ }
   }

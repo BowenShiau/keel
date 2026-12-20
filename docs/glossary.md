@@ -58,7 +58,7 @@ Project Panel（專案面板）
 | Todo 頁面 | Todo page | `Todos`、`Open`／`Done` 分頁 | 列出所有專案（含統一 Todo 專案）待辦的獨立頁面，從 Project Panel 右上角或 Sidebar 的 `Todos` 進入。見下方「Todo」 | 待辦清單 |
 | 右側面板 | Right panel | `Todos`、`↻`、`⟩`／`⟨`、`New Todo`、`Open Todos` | 視窗最右邊的一欄，**所有畫面都顯示**（Project Panel、Session 畫面、Settings、Todo 頁面）：上半是期限提醒，下半是其他進行中的待辦（最多 30 筆）。點一筆打開 Todo 頁面並展開；可收合成細邊（顯示提醒筆數，有逾期時變黃），收合狀態記在這台電腦。Todo 頁面重讀、回到 Project Panel、回到 Keel 視窗（最多 10 秒一次）或按 `↻` 時更新。Schedule 完成後也放進來 | 側邊欄（那是左邊的 Sidebar） |
 | 期限提醒 | Reminders | `Reminders`（右側面板的區塊） | 右側面板上半部：列出逾期，以及 N 天內到期（`Settings` 的 `General`，預設 3 天）的項目。目前只有 Todo，Schedule 完成後併入。2026-12-20 由 Project Panel 上方移到右側面板 | 通知 |
-| 設定 | Settings | `Settings`（選單列）、`← Back` | Keel 的設定頁面，**統一一頁、依功能分區塊**（`General`：期限提醒天數；`Todo`：統一 Todo 專案、類型清單；之後加 `Schedule` 等）。從視窗最上方選單列的 `Settings`（在 `Version` 旁邊）進入，任何畫面都能開；各功能頁面可放 `Settings` 捷徑，直接捲到自己的區塊（例：Todo 頁面 → `Todo` 區塊）。改了就寫回 `<userData>/settings.json`（沒有 Save 按鈕，不合法的值顯示錯誤並還原）；各功能一律讀這個設定檔，不另存。程式在 `src/settings.js` | 偏好設定、Preferences |
+| 設定 | Settings | `Settings`（選單列）、`← Back` | Keel 的設定頁面，**統一一頁、依功能分區塊**（`General`：期限提醒天數；`Todo`：統一 Todo 專案、類型清單；`Remote`：遠端操作時限；之後加 `Schedule` 等）。從視窗最上方選單列的 `Settings`（在 `Version` 旁邊）進入，任何畫面都能開；各功能頁面可放 `Settings` 捷徑，直接捲到自己的區塊（例：Todo 頁面 → `Todo` 區塊）。改了就寫回 `<userData>/settings.json`（沒有 Save 按鈕，不合法的值顯示錯誤並還原）；各功能一律讀這個設定檔，不另存。程式在 `src/settings.js` | 偏好設定、Preferences |
 | 知識條目 | Wiki entry | — | `wiki/` 下一份依主題整理的結論，keel-wiki 格式，`sources` 指回原始紀錄 | — |
 | 加入專案 | Add Project | `Add Project` | 在 Project Panel 手動加入一個資料夾到專案清單 | — |
 

@@ -10,6 +10,9 @@ const defaults = () => ({
     project: '', // 統一 Todo 專案的主資料夾；空白＝還沒設定
     categories: [...DEFAULT_CATEGORIES],
   },
+  remote: {
+    hours: 12, // 遠端操作的時限：開啟後超過幾小時自動失效
+  },
 });
 
 // 檢查並整理後回傳；不合法就丟錯，畫面顯示訊息
@@ -22,7 +25,9 @@ function normalize(s) {
     if (name && !categories.includes(name)) categories.push(name);
   }
   if (!categories.length) throw new Error('類型清單至少要有一項');
-  return { ...s, remindDays: days, todo: { ...s.todo, project: String(s.todo.project || '').trim(), categories } };
+  const hours = Number(s.remote.hours);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw new Error('遠端操作時限要是 1 到 72 的整數（小時）');
+  return { ...s, remindDays: days, todo: { ...s.todo, project: String(s.todo.project || '').trim(), categories }, remote: { ...s.remote, hours } };
 }
 
 class SettingsStore {
@@ -32,7 +37,7 @@ class SettingsStore {
     let saved = {};
     try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* 第一次執行或檔案壞掉：用預設值 */ }
     try {
-      this.data = normalize({ ...this.data, ...saved, todo: { ...this.data.todo, ...saved.todo } });
+      this.data = normalize({ ...this.data, ...saved, todo: { ...this.data.todo, ...saved.todo }, remote: { ...this.data.remote, ...saved.remote } });
     } catch { /* 存的值不合法：用預設值 */ }
   }
 
@@ -40,9 +45,9 @@ class SettingsStore {
     return structuredClone(this.data);
   }
 
-  // patch 只帶要改的欄位，例：{ remindDays: 5 }、{ todo: { categories: [...] } }
+  // patch 只帶要改的欄位，例：{ remindDays: 5 }、{ todo: { categories: [...] } }、{ remote: { hours: 6 } }
   update(patch) {
-    const next = normalize({ ...this.data, ...patch, todo: { ...this.data.todo, ...patch.todo } });
+    const next = normalize({ ...this.data, ...patch, todo: { ...this.data.todo, ...patch.todo }, remote: { ...this.data.remote, ...patch.remote } });
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     fs.writeFileSync(this.file, JSON.stringify(next, null, 2));
     this.data = next;

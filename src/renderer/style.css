@@ -487,3 +487,25 @@ body.todo-window .todo-form { max-width: none; margin-bottom: 0; }
 .todo-form .todo-form-row .todo-date { flex: 0 0 auto; }
 .todo-form .todo-form-row button { flex-shrink: 0; white-space: nowrap; }
 .todo-quick-status { font-size: 12px; white-space: nowrap; }
+
+/* ---- 遠端操作（Remote） ---- */
+/* 開著時分頁上的標示：橘色＝等待裝置，綠色＝有裝置在操作 */
+.tab-remote { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #6b4a00; color: #ffd27a; cursor: pointer; }
+.tab-remote.connected { background: #1f4d2a; color: var(--ok); }
+#remote.remote-on { background: #6b4a00; border-color: #b07d00; color: #ffd27a; }
+
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.remote-panel { width: 520px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.remote-head h3 { margin: 0; font-size: 15px; }
+.remote-state { margin: 0; color: #ffd27a; }
+.remote-state.connected { color: var(--ok); }
+.remote-state.locked, .remote-error { color: #f48771; }
+.remote-body { display: flex; gap: 20px; align-items: center; }
+.remote-qr { width: 200px; height: 200px; image-rendering: pixelated; border-radius: 4px; background: #fff; }
+.remote-info { display: flex; flex-direction: column; gap: 4px; }
+.remote-pin { font-size: 34px; letter-spacing: 0.15em; font-family: "Cascadia Mono", Consolas, monospace; color: var(--text); }
+.remote-row { display: flex; gap: 8px; align-items: center; }
+.remote-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; user-select: all; }
+.remote-log { margin: 0; padding: 0; list-style: none; max-height: 140px; overflow: auto; font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
+.remote-log li { padding: 3px 8px; border-bottom: 1px solid #2d2d2d; }
+.remote-actions { display: flex; justify-content: flex-end; gap: 8px; }

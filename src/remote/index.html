@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Keel Remote</title>
+  <link rel="stylesheet" href="xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- PIN：輸入 Keel 畫面上的 PIN -->
+  <section id="pin-view" class="view">
+    <h1>Keel Remote</h1>
+    <p class="muted">輸入 Keel 畫面上的 PIN</p>
+    <form id="pin-form">
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
+      <button class="primary" type="submit">Connect</button>
+    </form>
+    <p id="pin-error" class="error"></p>
+  </section>
+
+  <!-- 操作：terminal ＋ 輸入框 ＋ 快捷按鈕 -->
+  <section id="term-view" class="view hidden">
+    <header class="bar">
+      <span class="dot"></span><span id="status">Connected</span>
+      <span class="spacer"></span>
+      <button id="zoom-out" title="縮小">A−</button>
+      <button id="zoom-in" title="放大">A+</button>
+    </header>
+    <div id="term-scroll"><div id="term"></div></div>
+    <footer class="controls">
+      <div class="keys">
+        <button data-key="enter">Enter</button>
+        <button data-key="esc">Esc</button>
+        <button data-key="up">↑</button>
+        <button data-key="down">↓</button>
+        <button data-key="1">1</button>
+        <button data-key="2">2</button>
+        <button data-key="3">3</button>
+      </div>
+      <form id="send-form" class="composer">
+        <textarea id="text" rows="1" placeholder="輸入文字，Send 送出" enterkeyhint="send"></textarea>
+        <button class="primary" type="submit">Send</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- 結束：已失效或斷線 -->
+  <section id="end-view" class="view hidden">
+    <h1>Keel Remote</h1>
+    <p id="end-message"></p>
+    <button id="reconnect" class="primary hidden">Reconnect</button>
+  </section>
+
+  <script src="xterm.js"></script>
+  <script src="remote.js"></script>
+</body>
+</html>

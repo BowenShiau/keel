@@ -71,3 +71,23 @@ test('統一 Todo 專案：沒有 CLAUDE.md 就建立並加上 Keel 規則；已
   assert.equal(fs.readFileSync(path.join(other, 'CLAUDE.md'), 'utf8'), '# 我的\n');
   assert.throws(() => prepareTodoProject(path.join(dir, '不存在'), rules.applyRules), /資料夾不存在/);
 });
+
+test('遠端操作時限：預設 12 小時，可改成 1～72 的整數，不合法就丟錯且不寫入', (ctx) => {
+  const file = path.join(tmpDir(ctx), 'settings.json');
+  const store = new SettingsStore(file);
+  assert.equal(store.get().remote.hours, 12);
+  store.update({ remote: { hours: 6 } });
+  assert.equal(new SettingsStore(file).get().remote.hours, 6);
+  for (const bad of [0, 73, 1.5, 'abc']) {
+    assert.throws(() => store.update({ remote: { hours: bad } }));
+  }
+  assert.equal(new SettingsStore(file).get().remote.hours, 6);
+});
+
+test('舊的設定檔沒有 remote 欄位時補上預設值，其他設定保留', (ctx) => {
+  const file = path.join(tmpDir(ctx), 'settings.json');
+  fs.writeFileSync(file, JSON.stringify({ remindDays: 5, todo: { project: '', categories: ['會議'] } }));
+  const s = new SettingsStore(file).get();
+  assert.equal(s.remindDays, 5);
+  assert.equal(s.remote.hours, 12);
+});

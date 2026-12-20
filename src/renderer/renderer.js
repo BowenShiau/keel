@@ -260,6 +260,13 @@ async function renderSettings(section) {
   };
   const project = s.todo.project;
 
+  const remoteNote = settingsNote();
+  const hours = el('input', { type: 'number', min: 1, max: 72, value: s.remote.hours, className: 'task-input settings-number' });
+  hours.addEventListener('change', async () => {
+    const r = await saveSettings({ remote: { hours: Number(hours.value) } }, remoteNote);
+    if (!r.ok) hours.value = r.settings.remote.hours;
+  });
+
   const general = el('section', { className: 'settings-section', id: 'settings-general' },
     el('h2', {}, 'General', generalNote),
     el('div', { className: 'settings-grid' },
@@ -279,7 +286,12 @@ async function renderSettings(section) {
         el('div', { className: 'muted settings-help', textContent: `放不屬於任何專案的待辦。Use Default 使用預設位置 ${s.todoDefault}（Windows 的「文件」底下，Keel 更新時不會被刪）；想放別處就按 ${project ? 'Change Folder' : 'Choose Folder'} 自己選。資料夾沒有 CLAUDE.md 時，Keel 會建一份並加進 Project Panel。` })),
       el('label', { textContent: '類型' }),
       el('div', {}, categories, el('div', { className: 'muted settings-help', textContent: '一行一個。New Todo 的類型下拉選單用這份清單；刪掉的類型不影響既有待辦。' }))));
-  body.replaceChildren(general, todo);
+  const remote = el('section', { className: 'settings-section', id: 'settings-remote' },
+    el('h2', {}, 'Remote', remoteNote),
+    el('div', { className: 'settings-grid' },
+      el('label', { textContent: '時限（小時）' }),
+      el('div', {}, hours, el('div', { className: 'muted settings-help', textContent: '遠端操作開啟後，超過這麼多小時自動失效（1～72）。只影響之後開的 Remote，已經開著的照原本的時限。' }))));
+  body.replaceChildren(general, todo, remote);
   if (section) $(`settings-${section}`)?.scrollIntoView();
 }
 
@@ -746,6 +758,12 @@ function renderTabs() {
       title: `${s.ended ? 'Ended' : STATUS_LABEL[s.status]} · 開始於 ${time}${s.task ? ` · Task：${s.task}` : ''}\nsession ${s.sessionId}`,
     }, el('span', { className: `tab-dot ${status}` }),
     el('span', { textContent: s.ending ? `${s.label}（結束中）` : s.label }),
+    s.remote && el('span', {
+      className: `tab-remote${s.remote.state === 'connected' ? ' connected' : ''}`,
+      textContent: s.remote.state === 'connected' ? 'Remote · 連線中' : 'Remote',
+      title: '遠端操作開著，點一下看連結與 PIN',
+      onclick: (e) => { e.stopPropagation(); selectTab(s.id); openRemotePanel(); },
+    }),
     button('✕', () => closeSession(s.id), { className: 'tab-close', title: '結束並關閉這個 session' }));
     t.addEventListener('click', () => selectTab(s.id));
     nav.append(t);
@@ -1283,6 +1301,9 @@ function createTerminal() {
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
+  const serialize = new SerializeAddon.SerializeAddon(); // 遠端操作：手機連入時取目前畫面
+  term.loadAddon(serialize);
+  term.serializeAddon = serialize;
   // 選取文字時 Ctrl+C 複製，否則照常送給 terminal（中斷）
   term.attachCustomKeyEventHandler((e) => {
     if (e.type === 'keydown' && e.ctrlKey && e.key === 'c' && term.hasSelection()) {
@@ -1376,7 +1397,10 @@ $('new-session').addEventListener('click', () => {
 function renderSessionActions() {
   const s = currentSession();
   const live = s && !s.ended;
-  $('commit-push').classList.toggle('hidden', !live || s.ending);
+  $('commit-push').classList.toggle('hidden', !live || !!s.ending); // 第二個參數是 undefined 會變成切換
+  $('remote').classList.toggle('hidden', !live);
+  $('remote').classList.toggle('remote-on', !!s?.remote);
+  $('remote').textContent = s?.remote ? 'Remote ●' : 'Remote';
   $('end-session').classList.toggle('hidden', !s);
   $('end-session').textContent = !s || s.ended || s.ending ? 'Close Session' : 'End Session';
   $('end-session').classList.toggle('primary', !!s && (s.ending || s.ended));
@@ -1401,6 +1425,109 @@ $('end-session').addEventListener('click', async () => {
 });
 
 $('project-path').addEventListener('click', () => activeProject && keel.revealFolder(activeProject));
+
+// ---------------- 遠端操作（Remote） ----------------
+// 開著時 toolbar 按鈕變 `Remote ●`、分頁有 Remote 標示；面板只是看資訊，關掉不會停止遠端
+
+const REMOTE_STATE = { waiting: '等待裝置連入', connected: '裝置連線中', locked: 'PIN 錯誤次數過多，已鎖住' };
+let remotePanelFor = null; // 面板正在顯示的 session id
+let remoteError = null; // 啟動失敗的訊息 { error, install }
+
+$('remote').addEventListener('click', async () => {
+  const s = currentSession();
+  if (!s || s.ended) return;
+  remoteError = null;
+  openRemotePanel();
+  if (s.remote) return;
+  s.remoteStarting = true;
+  renderRemotePanel();
+  const info = await keel.startRemote(s.id);
+  s.remoteStarting = false;
+  if (info?.error) remoteError = info;
+  else s.remote = info;
+  renderTabs();
+  renderSessionActions();
+  renderRemotePanel();
+});
+
+function openRemotePanel() {
+  remotePanelFor = currentSession()?.id ?? null;
+  $('remote-overlay').classList.remove('hidden');
+  renderRemotePanel();
+}
+
+function closeRemotePanel() {
+  remotePanelFor = null;
+  remoteError = null;
+  $('remote-overlay').classList.add('hidden');
+}
+
+$('remote-overlay').addEventListener('click', (e) => { if (e.target === $('remote-overlay')) closeRemotePanel(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && remotePanelFor !== null) closeRemotePanel(); });
+
+function copyButton(text) {
+  return button('Copy', () => { navigator.clipboard.writeText(text); flash('已複製'); });
+}
+
+function renderRemotePanel() {
+  const panel = $('remote-panel');
+  const s = sessions.get(remotePanelFor);
+  if (!s) return closeRemotePanel();
+  const close = button('Close', closeRemotePanel);
+  const head = el('div', { className: 'remote-head' }, el('h3', { textContent: `Remote · ${s.label}` }));
+  if (remoteError) {
+    panel.replaceChildren(head,
+      el('p', { className: 'remote-error', textContent: remoteError.error }),
+      remoteError.install && el('div', { className: 'remote-row' }, el('code', { textContent: remoteError.install }), copyButton(remoteError.install)),
+      remoteError.install && el('p', { className: 'muted', textContent: '安裝完成後重開 Keel，或直接再按一次 Remote。' }),
+      el('div', { className: 'remote-actions' }, close));
+    return;
+  }
+  if (s.remoteStarting || !s.remote) {
+    panel.replaceChildren(head, el('p', { className: 'muted', textContent: '正在建立對外連線（Cloudflare Quick Tunnel），約需幾秒…' }),
+      el('div', { className: 'remote-actions' }, close));
+    return;
+  }
+  const r = s.remote;
+  const expires = new Date(r.expiresAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const logs = r.logs.slice().reverse().map((l) => el('li', {},
+    el('span', { className: 'muted', textContent: new Date(l.time).toLocaleTimeString('zh-TW', { hour12: false }) }),
+    ` ${l.text}`, el('span', { className: 'muted', textContent: ` · ${l.ip}` })));
+  panel.replaceChildren(head,
+    el('p', { className: `remote-state ${r.state}`, textContent: REMOTE_STATE[r.state] || r.state }),
+    el('div', { className: 'remote-body' },
+      el('img', { className: 'remote-qr', src: r.qr, alt: 'QR code' }),
+      el('div', { className: 'remote-info' },
+        el('div', { className: 'muted', textContent: 'PIN' }),
+        el('div', { className: 'remote-pin', textContent: r.pin }),
+        el('div', { className: 'muted', textContent: `有效到 ${expires}；同時只允許一台裝置` }))),
+    el('div', { className: 'remote-row' }, el('code', { className: 'remote-url', textContent: r.url }), copyButton(r.url)),
+    el('div', { className: 'muted', textContent: '連線紀錄' }),
+    el('ul', { className: 'remote-log' }, ...(logs.length ? logs : [el('li', { className: 'muted', textContent: '還沒有裝置連入' })])),
+    el('div', { className: 'remote-actions' },
+      button('Stop Remote', () => keel.stopRemote(s.id), { className: 'danger' }), close));
+}
+
+keel.onRemoteChanged((id, info) => {
+  const s = sessions.get(id);
+  if (!s) return;
+  const was = s.remote;
+  s.remote = info;
+  if (was && !info && remotePanelFor === id) closeRemotePanel();
+  if (was && !info) flash(`「${s.label}」的遠端操作已停止`);
+  if (s.project.path === activeProject) {
+    renderTabs();
+    renderSessionActions();
+  }
+  if (remotePanelFor === id) renderRemotePanel();
+});
+
+// 等之前寫進 terminal 的資料都處理完，再取快照
+keel.onRemoteSnapshot((id) => new Promise((resolve) => {
+  const s = sessions.get(id);
+  if (!s) return resolve(null);
+  s.term.write('', () => resolve({ data: s.term.serializeAddon.serialize(), cols: s.term.cols, rows: s.term.rows }));
+}));
 
 // ---------------- Composer ----------------
 
