@@ -11,12 +11,13 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; /* 不會下拉重新整理 */ }
 body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, "Microsoft JhengHei UI", sans-serif;
   font-size: 16px;
+  touch-action: pan-x pan-y; /* 不能兩指放大整頁（輸入框會被推出畫面），改用 A−／A+ */
 }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
@@ -60,11 +61,15 @@ h1 { font-size: 22px; margin: 0; }
 }
 
 /* ---- 操作畫面：上方狀態列、中間 terminal、下方按鈕與輸入框 ---- */
+/* 固定在手機看得到的範圍內（--vh／--vt 由 remote.js 依 visualViewport 設定），上方狀態列與下方輸入框永遠看得到 */
 #term-view {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vt, 0px);
+  height: var(--vh, 100%);
   display: flex;
   flex-direction: column;
-  height: 100%;
-  height: 100dvh; /* 手機鍵盤彈出時跟著縮 */
 }
 .bar {
   display: flex;
@@ -76,11 +81,12 @@ h1 { font-size: 22px; margin: 0; }
 }
 .bar button { padding: 4px 10px; font-size: 14px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.dot.off { background: #cca700; }
 .spacer { flex: 1; }
 
-/* terminal 照電腦的欄數排版，比螢幕寬時可左右捲動 */
-#term-scroll { flex: 1; min-height: 0; overflow: auto; }
-#term { display: inline-block; padding: 4px; }
+/* terminal 依手機畫面大小排版（欄數、行數由 fit 算出後告訴 Keel） */
+#term-scroll { flex: 1; min-height: 0; overflow: hidden; padding: 4px; touch-action: none; }
+#term { width: 100%; height: 100%; }
 
 .controls {
   border-top: 1px solid var(--border);
@@ -89,8 +95,8 @@ h1 { font-size: 22px; margin: 0; }
   flex-direction: column;
   gap: 8px;
 }
-.keys { display: flex; gap: 6px; overflow-x: auto; }
-.keys button { flex: 1 0 auto; padding: 10px 12px; }
+.keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } /* 平分寬度，窄手機也不會超出 */
+.keys button { padding: 10px 0; font-size: 15px; white-space: nowrap; overflow: hidden; }
 .composer { display: flex; gap: 8px; align-items: flex-end; }
 #text {
   flex: 1;

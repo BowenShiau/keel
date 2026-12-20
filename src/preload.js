@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('keel', {
   remoteInfo: (id) => ipcRenderer.invoke('remote:info', id),
   stopRemote: (id) => ipcRenderer.invoke('remote:stop', id),
   onRemoteChanged: (fn) => ipcRenderer.on('remote:changed', (_e, id, info) => fn(id, info)),
+  // 手機連上：size＝手機的大小；離開：size 為 null，desk＝要恢復的大小
+  onRemoteSize: (fn) => ipcRenderer.on('remote:size', (_e, id, size, desk) => fn(id, size, desk)),
   // 手機連入時主程序要目前畫面：fn(id) 回傳 { data, cols, rows }
   onRemoteSnapshot: (fn) => ipcRenderer.on('remote:snapshot', async (_e, id, req) => {
     let snap = null;

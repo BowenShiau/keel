@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>Keel Remote</title>
   <link rel="stylesheet" href="xterm.css">
@@ -31,13 +31,12 @@
     <div id="term-scroll"><div id="term"></div></div>
     <footer class="controls">
       <div class="keys">
-        <button data-key="enter">Enter</button>
-        <button data-key="esc">Esc</button>
-        <button data-key="up">↑</button>
-        <button data-key="down">↓</button>
-        <button data-key="1">1</button>
-        <button data-key="2">2</button>
-        <button data-key="3">3</button>
+        <button data-key="esc" title="中斷 Claude、關閉選單">Esc</button>
+        <button data-key="up" title="選項往上">↑</button>
+        <button data-key="down" title="選項往下">↓</button>
+        <button data-key="tab" title="接受 Claude Code 輸入列的建議（等同電腦上的 Tab）">Tab</button>
+        <button data-key="del" title="刪掉 Claude Code 輸入列游標前的一個字（送出後才發現打錯時用）">Del</button>
+        <button data-key="enter" title="確認選項">Enter</button>
       </div>
       <form id="send-form" class="composer">
         <textarea id="text" rows="1" placeholder="輸入文字，Send 送出" enterkeyhint="send"></textarea>
@@ -54,6 +53,7 @@
   </section>
 
   <script src="xterm.js"></script>
+  <script src="addon-fit.js"></script>
   <script src="remote.js"></script>
 </body>
 </html>

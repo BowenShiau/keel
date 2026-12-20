@@ -36,6 +36,7 @@ irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1
 - [x] 跟作者既有的 cc-status-dashboard 的關係（→ 只參考做法，見下方結論）
 - [ ] 技術驗證：Electron ＋ xterm.js ＋ node-pty 在 Windows 內嵌 terminal 跑 `claude`、Composer 送文字進 terminal（下一步）
 - [x] 第一版（MVP）的範圍（→ 見下方結論）。
+- [ ] 遠端操作的聊天畫面：手機改用自己的聊天介面顯示對話（讀 Claude Code 存在本機的對話紀錄 `.jsonl`），版面不綁 terminal 寬度，像 Claude Code 的 Remote Control；等核准權限、選擇選項等只出現在 terminal 的畫面要怎麼處理待確認。
 
 ## 試了什麼／結論
 - 2026-12-17：**AI 對話採「內嵌 terminal 跑 `claude` + 編輯框」**。Keel 提供多行編輯框（可貼圖），寫好後整段推進 terminal；圖片存檔後以路徑插入。理由：保留 Claude Code 全部功能，且用 claude.ai 訂閱登入沒有政策疑慮（Agent SDK 文件：未經核准，第三方產品不得提供 claude.ai 登入，見 [agent-sdk overview](https://code.claude.com/docs/en/agent-sdk/overview.md)）。headless / SDK 之後再評估。
@@ -124,6 +125,7 @@ irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1
 - 2026-12-20：**標籤有填也由 Claude 補充**（使用者決定）：使用者擔心自己填的標籤不夠，之後用標籤篩選會漏。改成每筆建立後都在背景補標籤：使用者填的全部保留在前面，Claude 只補缺少的（優先沿用既有標籤、不輸出和已填同義的），補到總共 4 個，自己填超過的不刪（`mergeTags`）。關鍵字搜尋本來就涵蓋標題、說明、處理紀錄，不受標籤多寡影響；補充主要讓標籤篩選與同義詞更一致。考慮過：維持只有留空才產生（自己填的不會經過「沿用既有標籤」）。代價：每建一筆呼叫一次 Claude（約 3–5 秒、背景、算訂閱額度）。
 - 2026-12-20：**遠端操作的三個技術選型**（使用者決定）：(1) WebSocket 伺服器用 `ws` 套件，掛在 Keel 的本機 http server 上。Node 只有內建 WebSocket 用戶端、沒有伺服器端（依記憶，未查官方文件）；自己寫要處理交握、封包格式、心跳，而這條連線會經 Cloudflare 對外，不值得冒險。(2) QR code 用 `qrcode` 套件，在本機產生圖片，不連外部服務；考慮過只給連結（手機要手打長網址）。(3) 手機網頁沿用 xterm.js（專案已有），由本機伺服器提供，Claude Code 的 TUI 顯示跟 Keel 一致；考慮過去掉 ANSI 控制碼只顯示純文字（TUI 重繪後會亂）。
 - 2026-12-20：**遠端操作的實作細節**（使用者決定）：(1) 手機照電腦的 terminal 欄數縮小顯示（可捲動、放大），不因手機改變 pty 大小，電腦畫面不受影響；考慮過遠端連著時改成手機寬度（電腦畫面會亂）。(2) 手機中途連入時，從 Keel 畫面上的 xterm 用 `@xterm/addon-serialize` 取目前畫面快照送給手機；考慮過主程序重播最近的原始輸出（不用套件，但從中間切開可能亂掉）。(3) `Remote` 按鈕放在上方 toolbar（`Commit & Push` 旁，只在 session 分頁出現）；考慮過放在每個分頁標籤上（分頁變擠）。(4) 連線紀錄（時間、IP、PIN 失敗次數）只顯示在 Remote 視窗，Keel 關閉即消失，不留檔；考慮過寫進 userData 的記錄檔。
+- 2026-12-20：**遠端操作改成「手機連上就用手機的寬度」**（使用者決定，推翻同日「手機照電腦欄數縮小顯示」）。理由：使用者用真手機測試，縮小後字太小；用兩指放大整頁又會把輸入框推出畫面。同一個 session 只有一種寬度，所以手機連著時 pty 改成手機算出的欄數與行數，Keel 畫面暫時變窄，手機離開（斷線、停止）就恢復。手機網頁關掉兩指放大與下拉重新整理，`A−`／`A+` 改字的大小（欄數跟著變）；重新整理後用通過 PIN 時拿到的 key 自動接回（存在該分頁的 sessionStorage）；連結加 `?openExternalBrowser=1`，從 LINE 點開時改用手機預設瀏覽器（LINE 內建瀏覽器的等寬字型讓排版跑掉）。考慮過：維持縮小只用 `A+`（一行要左右捲）、手機上加切換開關（多一步）。另一個方向是像 Claude Code 的 Remote Control 那樣，手機用自己的聊天介面重新排版對話內容，列為待釐清問題，之後再做。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

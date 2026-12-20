@@ -20,7 +20,7 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
   - Project View 新增 Todos 區塊，列出這個專案進行中的待辦與 session 按鈕；`New Todo` 預設為這個專案。
   - **一句話建立**：`New Todo` 表單最上方輸入一句話（例如「王經理說下週三前要跟板廠確認 A 板交期，有點麻煩」），按 `Fill with Claude`，Claude 會填好標題、交辦人、期限、份量、類型與標籤，確認後再按 `Create`。使用你本機的 Claude Code 與自己的訂閱登入（算進訂閱額度，不另外計費），每次約 5 秒；不用也可以手動填。
 - **右側面板與期限提醒**：視窗最右邊新增一欄，所有畫面都看得到：上半 `Reminders` 列出逾期與即將到期（天數在 Settings 設定，預設 3 天）的待辦，下半是其他進行中的待辦，點一下直接打開該待辦；附 `New Todo`、`Open Todos`。可以收合成細邊（顯示提醒筆數，有逾期時變黃）。之後會一併顯示 Schedule 的期限。
-- **遠端操作（`Remote`）**：session 上方的 `Remote` 讓手機或其他電腦用瀏覽器操作這個 session，不用裝 App、不用登入任何帳號。按下後會顯示連結、QR code 與 PIN；手機掃描、輸入 PIN 後即可看到 terminal 畫面，用輸入框與快捷按鈕（`Enter`／`Esc`／`↑`／`↓`／`1`～`3`）操作。同時只允許一台裝置，PIN 錯 5 次連結就鎖住；session 結束、按 `Stop Remote`、關閉 Keel 或超過時限（Settings 的 `Remote`，預設 12 小時）就失效。開著時按鈕與分頁會標示，面板列出連線紀錄。需先安裝 `cloudflared`（`winget install --id Cloudflare.cloudflared -e`），連線經過 Cloudflare 的免費通道。
+- **遠端操作（`Remote`）**：session 上方的 `Remote` 讓手機或其他電腦用瀏覽器操作這個 session，不用裝 App、不用登入任何帳號。按下後會顯示連結、QR code 與 PIN；手機掃描、輸入 PIN 後即可看到 terminal 畫面，用輸入框與快捷按鈕（`Esc`／`↑`／`↓`／`Tab`／`Del`／`Enter`）操作。手機連著時 terminal 改用手機的寬度（字是正常大小，`A−`／`A+` 調整），電腦上的畫面暫時變窄，手機離開就恢復；手機不小心重新整理會自動接回，不用再輸入 PIN；從 LINE 點連結會改用手機的瀏覽器開啟。同時只允許一台裝置，PIN 錯 5 次連結就鎖住；session 結束、按 `Stop Remote`、關閉 Keel 或超過時限（Settings 的 `Remote`，預設 12 小時）就失效。開著時按鈕與分頁會標示，面板列出連線紀錄。需先安裝 `cloudflared`（`winget install --id Cloudflare.cloudflared -e`），連線經過 Cloudflare 的免費通道。
 
 ### 變更
 - **進度檔格式更新**（為之後的 Wiki 搜尋做準備）：新建的 Task 檔 frontmatter 多了 `type: task` 與 `created`；Claude 寫紀錄時在每天第一筆前加 `#### 日期` 小標題，每筆以「做了什麼／決定／結論／驗證／參考」開頭，「決定」附理由與考慮過的方案；session 中產出的分析文件加上 `type: doc` 的 frontmatter。Project View 展開紀錄時，日期小標題顯示成小標。

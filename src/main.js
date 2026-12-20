@@ -478,12 +478,14 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
     env: extra.env,
   });
   sessions.set(id, term);
+  deskSize.set(id, { cols, rows });
   term.onData((data) => {
     send('pty:data', id, data);
     remotes.get(id)?.remote.output(data);
   });
   term.onExit(({ exitCode }) => {
     sessions.delete(id);
+    deskSize.delete(id);
     stopRemote(id, 'session-ended');
     send('pty:exit', id, exitCode);
   });
@@ -492,10 +494,11 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
 
 ipcMain.on('pty:input', (_e, id, data) => sessions.get(id)?.write(data));
 ipcMain.on('pty:resize', (_e, id, cols, rows) => {
-  if (cols > 0 && rows > 0) {
-    sessions.get(id)?.resize(cols, rows);
-    remotes.get(id)?.remote.resize(cols, rows);
-  }
+  if (!(cols > 0 && rows > 0)) return;
+  deskSize.set(id, { cols, rows });
+  if (remotes.get(id)?.size) return; // 手機連著時用手機的大小，離開後再套用
+  sessions.get(id)?.resize(cols, rows);
+  remotes.get(id)?.remote.resize(cols, rows);
 });
 ipcMain.handle('session:kill', (_e, id) => {
   stopRemote(id, 'session-ended');
@@ -504,7 +507,8 @@ ipcMain.handle('session:kill', (_e, id) => {
 });
 
 // ---- 遠端操作（Remote）：每個 session 一個本機伺服器 ＋ Quick Tunnel，見 src/remote.js、src/tunnel.js ----
-const remotes = new Map(); // session id → { remote, tunnel, url, qr, expiresAt, logs }
+const remotes = new Map(); // session id → { remote, tunnel, url, qr, expiresAt, logs, size }
+const deskSize = new Map(); // session id → Keel 畫面上 terminal 的大小（手機離開後恢復用）
 const remoteStarting = new Map(); // session id → 啟動中的 Promise（連按兩次不會開兩個）
 
 function remoteInfo(id) {
@@ -534,7 +538,8 @@ async function startRemote(id) {
     throw err;
   }
   remote.allowOrigin(tunnel.url);
-  const url = `${tunnel.url}/${remote.token}/`;
+  // openExternalBrowser=1：從 LINE 點開時改用手機預設的瀏覽器（LINE 內建瀏覽器的等寬字型會讓排版跑掉）
+  const url = `${tunnel.url}/${remote.token}/?openExternalBrowser=1`;
   const r = { remote, tunnel, url, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }), expiresAt: Date.now() + expiresInMs, logs: [] };
   remotes.set(id, r);
   remote.on('state', () => remoteChanged(id));
@@ -548,7 +553,19 @@ async function startRemote(id) {
     remoteChanged(id);
   });
   tunnel.on('exit', () => remote.stop('tunnel'));
+  remote.on('size', (size) => applyRemoteSize(id, r, size));
   return remoteInfo(id);
+}
+
+// 手機連上就用手機的寬度（電腦畫面暫時變窄），離開後恢復 Keel 畫面的大小
+function applyRemoteSize(id, r, size) {
+  r.size = size;
+  const term = sessions.get(id);
+  const target = size || deskSize.get(id);
+  if (!term || !target) return;
+  try { term.resize(target.cols, target.rows); } catch { /* 已結束 */ }
+  r.remote.resize(target.cols, target.rows);
+  send('remote:size', id, size, deskSize.get(id));
 }
 
 function stopRemote(id, reason) {

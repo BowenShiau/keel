@@ -40,11 +40,18 @@ function connect(r, { token = r.token, origin } = {}) {
   return ws;
 }
 
+function assertAuthOk(msg) {
+  assert.equal(msg.type, 'auth');
+  assert.equal(msg.ok, true);
+  assert.equal(typeof msg.resume, 'string');
+  return msg.resume;
+}
+
 async function authed(r) {
   const ws = connect(r);
   await ws.opened;
   ws.sendJson({ type: 'pin', pin: r.pin });
-  assert.deepEqual(await ws.next(), { type: 'auth', ok: true });
+  ws.resume = assertAuthOk(await ws.next());
   assert.equal((await ws.next()).type, 'snapshot');
   return ws;
 }
@@ -92,7 +99,7 @@ test('PIN 正確後先收到快照，之後雙向轉送；PIN 之前的輸入不
   await ws.opened;
   ws.sendJson({ type: 'input', data: 'too early' });
   ws.sendJson({ type: 'pin', pin: r.pin });
-  assert.deepEqual(await ws.next(), { type: 'auth', ok: true });
+  assertAuthOk(await ws.next());
   assert.deepEqual(await ws.next(), { type: 'snapshot', data: 'SNAPSHOT', cols: 120, rows: 30 });
   assert.equal(r.state, 'connected');
   r.output('hello');
@@ -113,7 +120,7 @@ test('取快照期間的輸出排在快照後面', async (ctx) => {
   const ws = connect(r);
   await ws.opened;
   ws.sendJson({ type: 'pin', pin: r.pin });
-  assert.deepEqual(await ws.next(), { type: 'auth', ok: true });
+  assertAuthOk(await ws.next());
   r.output('during');
   release();
   assert.equal((await ws.next()).type, 'snapshot');
@@ -179,4 +186,91 @@ test('連線紀錄包含 IP（經隧道時用 cf-connecting-ip）與事件', asy
   await new Promise((res) => setTimeout(res, 50));
   assert.deepEqual(logs.map((e) => e.text), ['連入，等待 PIN', 'PIN 正確，開始操作', '中斷連線']);
   assert.ok(logs.every((e) => e.ip && e.time instanceof Date));
+});
+
+test('手機回報大小就發出 size；離開或停止時發出 null 讓電腦恢復；不合理的大小忽略', async (ctx) => {
+  const { r } = await startRemote(ctx);
+  const sizes = [];
+  r.on('size', (z) => sizes.push(z));
+  const ws = await authed(r);
+  ws.sendJson({ type: 'size', cols: 3, rows: 2 });
+  ws.sendJson({ type: 'size', cols: 48, rows: 30 });
+  await new Promise((res) => setTimeout(res, 50));
+  assert.deepEqual(sizes, [{ cols: 48, rows: 30 }]);
+  ws.close();
+  await ws.closed;
+  await new Promise((res) => setTimeout(res, 50));
+  assert.deepEqual(sizes, [{ cols: 48, rows: 30 }, null]);
+  const again = await authed(r);
+  again.sendJson({ type: 'size', cols: 50, rows: 20 });
+  await new Promise((res) => setTimeout(res, 50));
+  r.stop();
+  assert.deepEqual(sizes.slice(2), [{ cols: 50, rows: 20 }, null]);
+});
+
+test('通過 PIN 前送的 size 不理會', async (ctx) => {
+  const { r } = await startRemote(ctx);
+  const sizes = [];
+  r.on('size', (z) => sizes.push(z));
+  const ws = connect(r);
+  await ws.opened;
+  ws.sendJson({ type: 'size', cols: 48, rows: 30 });
+  await new Promise((res) => setTimeout(res, 50));
+  assert.deepEqual(sizes, []);
+});
+
+test('重新整理後用 resume key 接回，取代舊連線，不用 PIN、不算錯誤次數', async (ctx) => {
+  const { r } = await startRemote(ctx);
+  const first = await authed(r);
+  const second = connect(r);
+  await second.opened;
+  second.sendJson({ type: 'resume', key: first.resume });
+  assertAuthOk(await second.next());
+  assert.equal((await second.next()).type, 'snapshot');
+  assert.deepEqual(await first.next(), { type: 'end', reason: 'replaced' });
+  assert.equal(r.state, 'connected');
+  r.output('to-second');
+  assert.deepEqual(await second.next(), { type: 'data', data: 'to-second' });
+});
+
+test('resume key 錯誤時回到 PIN，且不算錯誤次數；重新輸入 PIN 後舊 key 失效', async (ctx) => {
+  const { r } = await startRemote(ctx);
+  const first = await authed(r);
+  const oldKey = first.resume;
+  first.close();
+  await first.closed;
+  const bad = connect(r);
+  await bad.opened;
+  bad.sendJson({ type: 'resume', key: 'wrong' });
+  assert.deepEqual(await bad.next(), { type: 'auth', ok: false, resume: true });
+  assert.equal(r.pinTries, 0);
+  bad.close();
+  await bad.closed;
+  await new Promise((res) => setTimeout(res, 50));
+  const fresh = await authed(r);
+  assert.notEqual(fresh.resume, oldKey);
+  fresh.close();
+  await fresh.closed;
+  await new Promise((res) => setTimeout(res, 50));
+  const stale = connect(r);
+  await stale.opened;
+  stale.sendJson({ type: 'resume', key: oldKey });
+  assert.deepEqual(await stale.next(), { type: 'auth', ok: false, resume: true });
+});
+
+test('取快照期間的 resize 不會遺失，排在快照之後', async (ctx) => {
+  let release;
+  const { r } = await startRemote(ctx, {
+    snapshot: () => new Promise((res) => { release = () => res({ data: 'SNAP', cols: 120, rows: 30 }); }),
+  });
+  const ws = connect(r);
+  await ws.opened;
+  ws.sendJson({ type: 'pin', pin: r.pin });
+  assertAuthOk(await ws.next());
+  r.resize(48, 30);
+  r.output('after');
+  release();
+  assert.equal((await ws.next()).type, 'snapshot');
+  assert.deepEqual(await ws.next(), { type: 'resize', cols: 48, rows: 30 });
+  assert.deepEqual(await ws.next(), { type: 'data', data: 'after' });
 });

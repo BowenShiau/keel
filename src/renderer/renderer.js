@@ -1344,7 +1344,7 @@ async function newSession(project, mode = {}) {
 
 function refitActive() {
   const s = currentSession();
-  if (!s || $('session-view').classList.contains('hidden')) return;
+  if (!s || s.remoteSize || $('session-view').classList.contains('hidden')) return; // 手機連著時照手機的大小
   try { s.fit.fit(); } catch { return; }
   keel.resize(s.id, s.term.cols, s.term.rows);
 }
@@ -1522,11 +1522,21 @@ keel.onRemoteChanged((id, info) => {
   if (remotePanelFor === id) renderRemotePanel();
 });
 
+// 手機連上：Keel 畫面的 terminal 改成手機的大小（會變窄）；離開：恢復並重新貼合視窗
+keel.onRemoteSize((id, size, desk) => {
+  const s = sessions.get(id);
+  if (!s) return;
+  s.remoteSize = size;
+  const target = size || desk;
+  if (target) s.term.resize(target.cols, target.rows);
+  if (!size) refitActive();
+});
+
 // 等之前寫進 terminal 的資料都處理完，再取快照
 keel.onRemoteSnapshot((id) => new Promise((resolve) => {
   const s = sessions.get(id);
   if (!s) return resolve(null);
-  s.term.write('', () => resolve({ data: s.term.serializeAddon.serialize(), cols: s.term.cols, rows: s.term.rows }));
+  s.term.write('', () => resolve({ data: s.term.serializeAddon.serialize({ scrollback: 3000 }), cols: s.term.cols, rows: s.term.rows }));
 }));
 
 // ---------------- Composer ----------------

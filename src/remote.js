@@ -34,7 +34,8 @@ function randomPin() {
 }
 
 // 狀態：waiting（等手機）→ connected（已輸入 PIN）⇄ waiting；locked（PIN 錯太多次）、stopped 為終點
-// 事件：'state'、'log'（{ time, ip, text }）、'stopped'（reason）
+// 事件：'state'、'log'（{ time, ip, text }）、'stopped'（reason）、
+//      'size'（{ cols, rows }：手機要的 terminal 大小；null：手機離開，恢復電腦的大小）
 class RemoteSession extends EventEmitter {
   // write(data)：手機的輸入送進 pty；snapshot()：回傳 { data, cols, rows }，手機連入時補上目前畫面
   // files：網頁檔案 { 'index.html': 絕對路徑, … }；expiresInMs：時限
@@ -50,6 +51,8 @@ class RemoteSession extends EventEmitter {
     this.state = 'waiting';
     this.origins = new Set();
     this.client = null; // 已通過 PIN 的那一台
+    this.resumeKey = null; // 通過 PIN 時發給那一台；重新整理後憑它接回，不用再輸入 PIN
+    this.clientSize = null;
   }
 
   async start() {
@@ -133,6 +136,7 @@ class RemoteSession extends EventEmitter {
       if (ws !== this.client) return;
       this.client = null;
       this.log(ip, '中斷連線');
+      this.releaseSize();
       if (this.state === 'connected') this.setState('waiting');
     });
   }
@@ -141,9 +145,36 @@ class RemoteSession extends EventEmitter {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === 'pin') return this.checkPin(ws, ip, msg.pin);
-    if (msg.type === 'input' && ws === this.client && typeof msg.data === 'string' && msg.data.length <= MAX_INPUT) {
+    if (msg.type === 'resume') return this.checkResume(ws, ip, msg.key);
+    if (ws !== this.client) return;
+    if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= MAX_INPUT) {
       this.write(msg.data);
     }
+    if (msg.type === 'size') this.setSize(msg.cols, msg.rows);
+  }
+
+  // 手機連上就用手機的寬度（電腦畫面暫時變窄），離開後恢復
+  setSize(cols, rows) {
+    if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 20 || cols > 400 || rows < 5 || rows > 200) return;
+    this.clientSize = { cols, rows };
+    this.emit('size', this.clientSize);
+  }
+
+  releaseSize() {
+    if (!this.clientSize) return;
+    this.clientSize = null;
+    this.emit('size', null);
+  }
+
+  // 重新整理後用通過 PIN 時拿到的 key 接回；取代舊的連線（多半是同一台還沒斷乾淨的那條）
+  checkResume(ws, ip, key) {
+    if (ws === this.client || this.state !== 'waiting' && this.state !== 'connected') return;
+    if (!this.resumeKey || !sameSecret(key, this.resumeKey)) return send(ws, { type: 'auth', ok: false, resume: true });
+    const old = this.client;
+    this.client = null;
+    if (old) this.reject(old, 'replaced');
+    this.log(ip, '重新接回');
+    this.accept(ws);
   }
 
   async checkPin(ws, ip, pin) {
@@ -162,18 +193,25 @@ class RemoteSession extends EventEmitter {
       for (const c of this.wss.clients) this.reject(c, 'locked');
       return;
     }
-    this.client = ws;
     this.log(ip, 'PIN 正確，開始操作');
+    this.resumeKey = crypto.randomBytes(24).toString('base64url'); // 換新的，之前那台的 key 失效
+    this.accept(ws);
+  }
+
+  async accept(ws) {
+    this.client = ws;
     this.setState('connected');
     // 取快照期間的輸出先暫存，快照送出後再補，順序才不會亂
     ws.pending = [];
-    send(ws, { type: 'auth', ok: true });
+    send(ws, { type: 'auth', ok: true, resume: this.resumeKey });
     let snap = null;
     try { snap = await this.snapshot(); } catch { /* 取不到就只送之後的輸出 */ }
     if (ws !== this.client) return;
     if (snap) send(ws, { type: 'snapshot', ...snap });
+    if (ws.pendingResize) send(ws, { type: 'resize', ...ws.pendingResize });
     for (const data of ws.pending) send(ws, { type: 'data', data });
     ws.pending = null;
+    ws.pendingResize = null;
   }
 
   reject(ws, reason) {
@@ -189,9 +227,12 @@ class RemoteSession extends EventEmitter {
     else send(ws, { type: 'data', data });
   }
 
-  // Keel 的 terminal 改變大小時呼叫；手機照電腦的欄數縮小顯示
+  // pty 改變大小時呼叫（手機要求的、或手機離開後恢復電腦的）
   resize(cols, rows) {
-    if (this.client && !this.client.pending) send(this.client, { type: 'resize', cols, rows });
+    const ws = this.client;
+    if (!ws) return;
+    if (ws.pending) ws.pendingResize = { cols, rows }; // 快照送出後再補，不然手機會停在快照的大小
+    else send(ws, { type: 'resize', cols, rows });
   }
 
   ping() {
@@ -210,6 +251,7 @@ class RemoteSession extends EventEmitter {
     clearInterval(this.heartbeat);
     for (const ws of this.wss?.clients || []) this.reject(ws, reason);
     this.client = null;
+    this.releaseSize();
     this.server?.close();
     this.server?.closeAllConnections();
     this.emit('stopped', reason);
@@ -239,6 +281,7 @@ function pageFiles() {
     'remote.js': path.join(page, 'remote.js'),
     'xterm.js': path.join(xterm, 'lib', 'xterm.js'),
     'xterm.css': path.join(xterm, 'css', 'xterm.css'),
+    'addon-fit.js': path.join(__dirname, '..', 'node_modules', '@xterm', 'addon-fit', 'lib', 'addon-fit.js'),
   };
 }
 

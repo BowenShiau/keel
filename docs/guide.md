@@ -88,7 +88,7 @@ npm start
 
 ```
 ┌──────────────┬──────────────────────────────────────────────────────────┐
-│ ← Projects   │ 專案名稱  路徑      [Commit & Push] [End Session] [New Session] │ ← Toolbar
+│ ← Projects   │ 專案名稱  路徑 [Remote] [Commit & Push] [End Session] [New Session] │ ← Toolbar
 │              ├──────────────────────────────────────────────────────────┤
 │ OPEN PROJECTS│ Tasks │ 電路檢查 ✕ │ Session 1 ✕ │ +                         │ ← Session 分頁
 │ ▌main-pcb  2 ├──────────────────────────────────────────────────────────┤
@@ -103,8 +103,8 @@ npm start
 | 元素 | 說明 |
 |---|---|
 | **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；`Todos` 打開 Todo 頁面；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
-| **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Commit & Push`、`End Session` 只在 session 分頁出現；`New Session` 開一個未歸類 session |
-| **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，前面的圓點是狀態（藍色閃爍＝Working、黃色＝Needs you、空心＝Ended），滑過看狀態、開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」 |
+| **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Remote`、`Commit & Push`、`End Session` 只在 session 分頁出現（`Remote` 見[遠端操作](#遠端操作remote)）；`New Session` 開一個未歸類 session |
+| **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，前面的圓點是狀態（藍色閃爍＝Working、黃色＝Needs you、空心＝Ended），滑過看狀態、開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」；遠端操作開著時有 `Remote` 標籤 |
 | **Terminal** | xterm.js 畫面。選單式問題（例如信任資料夾）要先點這裡再用鍵盤操作；選取文字後 Ctrl+C 複製，沒選取時 Ctrl+C 照常送給 `claude` |
 | **Composer** | Enter 換行、Ctrl+Enter 或 `Send` 送出；貼上圖片、拖入檔案會插入路徑 |
 | **Splitter** | 拖曳調整 Terminal 與 Composer 的高度 |
@@ -257,7 +257,36 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | 區塊 | 項目 |
 |---|---|
 | General | 期限提醒天數（預設 3）：右側面板的 `Reminders` 列出逾期與這麼多天內到期的項目 |
+| Remote | 遠端操作的時限（小時，預設 12，範圍 1～72）：開啟後超過這麼久自動失效；只影響之後開的 Remote |
 | Todo | 統一 Todo 專案：`Use Default` 使用預設位置 `文件\Keel Todo`（Keel 更新時不會被刪），或 `Choose Folder` 自己選（資料夾沒有 `CLAUDE.md` 時 Keel 建一份並加進 Project Panel）；類型清單（一行一個，`New Todo` 的下拉選單與一句話建立都只用這份） |
+
+### 遠端操作（Remote）
+
+讓手機或其他電腦用瀏覽器操作某一個 session，不用裝 App、不用登入帳號。適合讓 Claude 跑長時間的工作、人離開電腦時查看與回應。
+
+**事前準備**：安裝 `cloudflared`（`winget install --id Cloudflare.cloudflared -e`，免 Cloudflare 帳號）。沒裝時按 `Remote` 會顯示這行指令。
+
+**使用方式**
+1. 在 session 分頁按上方 toolbar 的 `Remote`，等幾秒建立對外連線。
+2. 面板顯示 QR code、PIN、連結與有效時間。手機掃 QR code（或把連結傳給自己），輸入 PIN。
+3. 手機畫面：上方狀態列（`A−`／`A+` 調字的大小）、中間 terminal、下方快捷按鈕與輸入框。
+   - 輸入框打字按 `Send` 送出（跟 Composer 一樣，多行會整段貼上再按 Enter）。
+   - `Esc` 中斷 Claude／關閉選單；`↑`／`↓` 移動選項；`Tab` 接受輸入列的建議；`Del` 刪掉輸入列游標前一個字；`Enter` 確認。
+   - 在 terminal 上用手指往下拉，可以捲回較早的內容。
+4. 關掉面板（`Close`）不會停止遠端；按 `Stop Remote` 才停止。
+
+**開著時**：toolbar 的按鈕變成橘色 `Remote ●`；分頁上有 `Remote`（橘＝等待裝置）或 `Remote · 連線中`（綠）標籤，點一下打開面板。面板列出連線紀錄（時間、事件、IP），Keel 關閉後不保留。
+
+**手機連著時 terminal 用手機的寬度**：同一個 session 只有一種寬度，所以手機連上後 terminal 改成手機的大小（Claude Code 照手機寬度排版），Keel 上的畫面暫時變窄；手機離開就恢復。
+
+**斷線與重新整理**：手機切到別的分頁、睡眠或重新整理，連線會中斷，回來後自動接回（狀態列顯示 `Reconnecting…`），不用再輸入 PIN，畫面會補回來。
+
+**什麼時候失效**：按 `Stop Remote`、session 結束或關閉、Keel 關閉、超過時限（`Settings` 的 `Remote`，預設 12 小時）、對外連線中斷、PIN 連錯 5 次。失效後在 Keel 重新按 `Remote`（會換新的連結與 PIN）。
+
+**安全**
+- 連結含一長串隨機碼，另需 6 位數 PIN；同時只允許一台裝置（另一台要輸入 PIN 時會被拒絕）。
+- Keel 的伺服器只開在本機（127.0.0.1），對外一律經 Cloudflare Quick Tunnel；傳輸經過 Cloudflare，Cloudflare 技術上看得到內容。
+- 連結不要貼到公開的地方。從 LINE 點開會自動改用手機的瀏覽器（LINE 內建瀏覽器的字型會讓排版跑掉）。
 
 ### 把資訊交給其他 session
 
@@ -362,6 +391,9 @@ closed:                 # 完成或取消的日期
 | node-pty 1.1 | 在背景開 pseudo terminal 執行 `claude.exe`（Windows 用內附的預先編譯版，不需編譯工具） |
 | @xterm/xterm 6 ＋ addon-fit | 畫面上的 terminal 元件與自動調整大小 |
 | yaml 2.9 | 讀寫待辦檔的 frontmatter（清單欄位、保留註解） |
+| ws 8 ＋ qrcode 1.5 | 遠端操作：本機 WebSocket 伺服器、連結的 QR code |
+| @xterm/addon-serialize | 遠端操作：手機連入時取 Keel 畫面上 terminal 的快照 |
+| cloudflared（外部程式） | 遠端操作：Cloudflare Quick Tunnel，使用者自行安裝 |
 
 畫面是純 HTML／CSS／JavaScript，沒有前端框架、沒有打包步驟。
 
@@ -392,6 +424,9 @@ closed:                 # 完成或取消的日期
 | `src/linked.js` | 讀寫 `.claude/settings.local.json` 的 `additionalDirectories`（其他設定原樣保留、JSON 壞掉不覆寫）、`folderInfo`、`gitState`（`no-git`／`ignored`／`tracked`／`untracked`）、`ignoreSettings` |
 | `src/todos.js` | `parseTodo`、`readTodos`／`readAllTodos`、`createTodo`／`updateTodo`／`addLog`／`deleteTodo`、`groupByDue`／`summarize`／`reminders`／`doneTodos`、`sessionPrompt`（從待辦開 session 的初始 prompt）、`parsePrompt`／`parseSchema`／`normalizeParsed`（一句話建立）、`tagPrompt`／`tagSchema`／`normalizeTags`（補標籤） |
 | `src/settings.js` | `SettingsStore`（預設值、檢查、寫回 `settings.json`）、`prepareTodoProject`（沒有 `CLAUDE.md` 就建一份） |
+| `src/remote.js` | `RemoteSession`：遠端操作的本機伺服器（只綁 127.0.0.1）、token＋PIN、單一裝置、Origin 檢查、時限、心跳、resume key、快照後轉送；`pageFiles()` 列出手機網頁的檔案 |
+| `src/tunnel.js` | `findCloudflared`（PATH → winget 預設位置）、`startTunnel`（啟動 Quick Tunnel、從 stderr 或 `/quicktunnel` 取網址） |
+| `src/remote/` | 手機網頁（`index.html`、`style.css`、`remote.js`）：PIN、xterm.js＋addon-fit 依手機算大小、快捷按鈕、觸控捲動（Claude Code 全螢幕模式時送 SGR 滑鼠滾輪）、自動接回 |
 | `src/renderer/renderer.js` | Project Panel、右側面板（期限提醒與待辦）、Settings、Todo 頁面（Edit 表單）、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖、Todos 區塊）、session 建立與關閉、Composer、Splitter |
 | `src/renderer/shared.js` | 主視窗與小視窗共用：`el`、`button`、待辦顯示文字、`buildTodoForm`（New Todo／Edit 表單，含一句話建立） |
 | `src/renderer/todo-window.html`／`.js` | New Todo 小視窗：讀一次 `listTodos()` 後顯示表單；`Create`／`Cancel` 通知主程序關掉，Esc 只隱藏 |
@@ -422,6 +457,10 @@ closed:                 # 完成或取消的日期
 | `menu:settings` | 主程序 → 畫面 | 選單列的 `Settings` 被按下，打開設定頁面 |
 | `todos:changed` | 主程序 → 畫面 | 小視窗建立了待辦（帶 `created`、`tagging`）或背景補好標籤，主視窗重讀 |
 | `image:save` / `folder:reveal` | 畫面 → 主程序 | 存貼上的圖片、在檔案總管開啟 |
+| `remote:start` / `info` / `stop` | 畫面 → 主程序 | 開啟遠端（啟動本機伺服器與 Quick Tunnel，回傳連結、QR code、PIN）、查詢、停止 |
+| `remote:changed` | 主程序 → 畫面 | 遠端狀態、連線紀錄變了，或已停止（`null`） |
+| `remote:size` | 主程序 → 畫面 | 手機連上（手機的大小）／離開（恢復的大小），畫面上的 terminal 跟著改 |
+| `remote:snapshot` | 雙向 | 主程序要快照 → 畫面回傳 `@xterm/addon-serialize` 的結果（最近 3000 行） |
 
 ### Session 怎麼啟動
 
@@ -497,4 +536,5 @@ New Session ──► appendSession() 寫入 session 標題 ──► claude 依
 - 關聯資料夾改了之後，已開的 session 會不會自動讀到 `settings.local.json` 的變更，尚未實測（Keel 一律提示重開）。
 - Todo 頁面與右側面板不監看 `todos/`：外部（例如 Claude 在 session 裡）改了待辦，回到 Keel 視窗時右側面板會自動重讀（最多 10 秒一次），Todo 頁面要按 `Refresh`；待辦建立後不能換專案。
 - 一句話建立每次約 5 秒（`claude` 啟動加兩輪 API）；「第三方 app 在背景啟動使用者的 `claude -p`」符合法律頁「使用者以自己的訂閱登入未修改的 Claude Code」是推論，文件沒有逐字寫到，公開發佈前再確認（[legal-and-compliance](https://code.claude.com/docs/en/legal-and-compliance.md)）。
+- 遠端操作：手機畫面是 terminal 的原樣（綁 terminal 寬度），不像 Claude Code 的 Remote Control 有自己的聊天介面（列為待釐清問題）；手機連著時 Keel 畫面變窄。觸控捲動在 Claude Code 全螢幕模式下送 SGR 滑鼠滾輪，是依 Claude Code 2.1.302 實測，改版可能失效。新的 trycloudflare 網址有時要等十幾秒才連得到。Quick Tunnel 官方定位為測試用、沒有 SLA。
 - 第二版規劃：`Create Project` 範本、搜尋、Claude 建議 Task 名稱、顯示收訊名稱、打包成 `.exe`。
