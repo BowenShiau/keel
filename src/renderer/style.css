@@ -429,6 +429,11 @@ button.danger { color: #f48771; }
 .reminder-due.warn { color: var(--warn); }
 .reminder-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ---- New Todo 小視窗 ---- */
+body.todo-window { overflow-y: auto; }
+#todo-window-body { padding: 12px; }
+body.todo-window .todo-form { max-width: none; margin-bottom: 0; }
+
 /* ---- Project View 的 Todo 區塊 ---- */
 .pv-todo-row { cursor: pointer; gap: 12px; }
 .pv-todo-row:hover { border-color: var(--accent-hover); }

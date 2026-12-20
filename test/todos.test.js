@@ -235,6 +235,15 @@ test('補標籤：prompt 帶既有標籤並排除動作類詞；schema 只有 ta
   assert.deepEqual(t.tagSchema().required, ['tags']);
   assert.deepEqual(t.normalizeTags([' PCB ', 'PCB', '', null, '板廠']), ['PCB', '板廠']);
   assert.deepEqual(t.normalizeTags('PCB'), []);
+  assert.doesNotMatch(p, /使用者已填/);
+  assert.match(t.tagPrompt({ tags: [], given: ['板廠'] }), /使用者已填：板廠。這些會保留/);
+});
+
+test('補標籤合併：使用者的全部保留在前，補到 4 個，大小寫不同算重複', () => {
+  assert.deepEqual(t.mergeTags(['板廠'], ['PCB', '板廠', '交期', 'A板', '報價']), ['板廠', 'PCB', '交期', 'A板']);
+  assert.deepEqual(t.mergeTags(['pcb'], ['PCB', 'ADC']), ['pcb', 'ADC']);
+  assert.deepEqual(t.mergeTags(['a', 'b', 'c', 'd', 'e'], ['f']), ['a', 'b', 'c', 'd', 'e']); // 自己填超過的不刪
+  assert.deepEqual(t.mergeTags([], ['ADC']), ['ADC']);
 });
 
 test('Done 列表：完成與取消的，最近結束的在前', () => {

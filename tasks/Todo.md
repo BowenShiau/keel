@@ -1,7 +1,7 @@
 ---
 type: task
 status: Active
-summary: Todo 功能完成；Settings 移到選單列、待辦改放右側面板；待使用者試用
+summary: Todo 功能完成；New Todo 改為獨立小視窗；待使用者試用
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -92,3 +92,12 @@ updated: 2026-12-20
 - 決定（使用者）：統一 Todo 專案提供預設位置 `文件\Keel Todo`（Windows「文件」資料夾），要換位置的人自己選。使用者原本提議放 Keel 安裝資料夾；Claude 查 `scripts/install.ps1` 發現更新時會整個刪掉安裝資料夾，用原始碼執行時安裝資料夾又是 keel repo，所以建議改放「文件」，使用者同意。考慮過：`%APPDATA%\keel\Todo`（隱藏資料夾、不好找）、改安裝腳本保留子資料夾（改動多、出錯會掉資料）。
 - 做了什麼：`src/main.js` 新增 `defaultTodoProject()`（`app.getPath('documents')` 底下的 `Keel Todo`）、`setTodoProject()`（`Choose Folder` 與 `Use Default` 共用）、`settings:useDefaultTodoProject`（資料夾不存在就建立）；`settings:get`、`todos:list` 回傳 `todoDefault`。Settings 的 Todo 區塊與 Todo 頁面提示加 `Use Default`（已在使用預設位置時不顯示），說明文字寫出預設路徑；順便把 General 區塊說明的「Project Panel 的期限提醒」改成「右側面板的 Reminders」。glossary、guide、CHANGELOG、README、操作手冊已更新。
 - 驗證：`npm test` 53 個全部通過。實際啟動 Keel（「文件」指到暫存資料夾，不碰使用者真的文件資料夾）：Todo 頁面提示有 `Use Default`（主要按鈕）與 `Choose Folder`；按 `Use Default` 後建立 `Keel Todo`、`CLAUDE.md` 含 Keel 規則 v4、寫入 settings.json 與 projects.json、提示消失；Settings 顯示 `Change Folder`、`Clear`，`Clear` 後回到 `Use Default`、`Choose Folder`。第一次驗證抓到 `isDefault` 在變數宣告前使用的錯誤，已修正。
+- 做了什麼：存檔（21023b4）並依使用者要求刪除 repo 裡試用時建立的 `todo_prj/`（刪除前確認只有 Keel 產生的 `CLAUDE.md`、沒有待辦）。
+- 結論（回答使用者）：標籤自動產生的規則是「標籤欄留空按 `Create` → 存檔後背景補；有填就照填的存；一句話建立時由 Claude 先填進表單」；表單提示原本只寫「用逗號分隔」看不出來，改成「留空，存檔後由 Claude 自動產生；或用逗號分隔」。
+- 決定（使用者）：New Todo 改成獨立的小視窗（永遠在最上層），讓 session 進行中也能新增、打到一半的內容不會因為切畫面而消失。考慮過：Keel 視窗內的浮動面板（只能在 Keel 視窗範圍內）、只保留草稿（還是要切到 Todo 頁面）。
+- 做了什麼：表單抽成 `src/renderer/shared.js`（`el`、`button`、`TODO_EFFORT`、`DUE_KIND`、`sameDir`、`whereText`、`buildTodoForm`），主視窗的 `Edit` 與小視窗共用；新增 `src/renderer/todo-window.html`／`todo-window.js`；`src/main.js` 新增 `openTodoWindow`（`alwaysOnTop`、無選單、✕ 改成隱藏）、`closeTodoWindow`、`todoWindow:open`／`hide`／`done`，主視窗關閉時一起關；`todos:changed` 帶 `created`／`tagging`，主視窗展開新待辦並顯示「標籤產生中…」。所有 `New Todo`（右側面板、Todo 頁面、Project View）都打開小視窗。glossary、guide、CHANGELOG、README 已更新。
+- 驗證：`npm test` 53 個全部通過。實際啟動 Keel（獨立 userData、暫存專案）：右側面板 `New Todo` 開出小視窗（可見、永遠在最上層、主視窗仍在 Project Panel），預設統一 Todo 專案、「一句話」已聚焦；打一半按 Esc → 隱藏，從 Project View 的 `New Todo` 叫回來內容還在；視窗 ✕ 也只隱藏；主視窗在 Todo 頁面時從小視窗 `Create`（標籤留空）→ 小視窗關掉、檔案建立、主視窗展開新待辦並顯示「標籤產生中…」，約 5 秒後標籤補上（真的呼叫 claude -p）；再開是空白表單，`Cancel` 關掉且不建檔；Todo 頁面的 `Edit` 仍在頁面上方、專案鎖定。截圖後把視窗高度由 700 調為 630。
+- 結論（回答使用者）：標籤寫得少不影響關鍵字搜尋（搜尋涵蓋標題、說明、交辦人、類型、專案、處理紀錄與日期），但會影響標籤篩選與同義詞（自己填的不會經過「沿用既有標籤」）。
+- 決定（使用者）：標籤有填也由 Claude 在背景補充。考慮過：維持只有留空才產生。
+- 做了什麼：`autoTag` 每筆建立後都執行，prompt 帶「使用者已填」只要求補缺少的（`tagPrompt` 加 `given`），用 `mergeTags` 合併（使用者的全部保留在前、補到總共 4 個、大小寫不同算重複、自己填超過的不刪），完成後送 `todos:changed { tagged }` 讓畫面拿掉提示；畫面有填標籤時顯示「標籤補充中…」；處理補標籤比建立通知先到的情況。＋1 測試。glossary、guide、CHANGELOG、README、操作手冊已更新。
+- 驗證：`npm test` 54 個全部通過。實際啟動 Keel：小視窗填標籤「板廠」建立 → 主視窗顯示「板廠」與「標籤補充中…」，約 5 秒後檔案標籤為 板廠、PCB、報價、A板（沿用既有的 PCB、報價），提示消失（真的呼叫 claude -p）。

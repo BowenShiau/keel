@@ -285,15 +285,29 @@ function tagSchema() {
   };
 }
 
-function tagPrompt({ tags = [] } = {}) {
+// given：使用者已填的標籤（保留，Claude 只補缺少的）
+const TAG_MAX = 4; // 補到總共幾個；使用者自己填超過的不刪
+function tagPrompt({ tags = [], given = [] } = {}) {
   return [
     '替這筆待辦產生標籤，只輸出結構化結果。',
-    `- tags：主題與關鍵字（零件、廠商、板子編號、文件名稱…）2–4 個；既有標籤：${tags.length ? tags.join(', ') : '（無）'}。意思相同時一定用既有標籤，不要造同義詞。`,
+    `- tags：主題與關鍵字（零件、廠商、板子編號、文件名稱…），總共 2–${TAG_MAX} 個；既有標籤：${tags.length ? tags.join(', ') : '（無）'}。意思相同時一定用既有標籤，不要造同義詞。`,
+    given.length ? `- 使用者已填：${given.join(', ')}。這些會保留，只輸出需要補上的標籤（和已填的意思重複的不要）；沒有要補的就輸出空陣列。` : null,
     '- 不要用動作或類型當標籤（例如「聯絡」「採購」「文件」），那些已經在類型欄位。',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 const normalizeTags = (tags) => [...new Set((Array.isArray(tags) ? tags : []).map((v) => (v == null ? '' : String(v).trim())).filter(Boolean))];
+
+// 使用者的標籤全部保留在前面，再補 Claude 的，補到總共 TAG_MAX 個（大小寫不同視為重複）
+function mergeTags(userTags, suggested) {
+  const out = normalizeTags(userTags);
+  const seen = new Set(out.map((t) => t.toLowerCase()));
+  for (const t of normalizeTags(suggested)) {
+    if (out.length >= TAG_MAX) break;
+    if (!seen.has(t.toLowerCase())) { out.push(t); seen.add(t.toLowerCase()); }
+  }
+  return out;
+}
 
 // Claude 的結果再檢查一次：schema 的 format 不強制、enum 大小寫可能不同；不合的清空
 function normalizeParsed(data, categories) {
@@ -324,5 +338,5 @@ module.exports = {
   STATUSES, EFFORTS, DUE_KINDS, GROUPS,
   todosDir, parseTodo, readTodos, readAllTodos, createTodo, updateTodo, addLog, deleteTodo,
   groupByDue, summarize, reminders, doneTodos, sessionPrompt,
-  parseSchema, parsePrompt, normalizeParsed, tagSchema, tagPrompt, normalizeTags,
+  parseSchema, parsePrompt, normalizeParsed, tagSchema, tagPrompt, normalizeTags, mergeTags,
 };

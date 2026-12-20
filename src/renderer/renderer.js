@@ -14,11 +14,7 @@ let activeProject = null; // 目前專案路徑
 const sessionsOf = (projectPath) => [...sessions.values()].filter((s) => s.project.path === projectPath);
 const currentSession = () => sessions.get(activeTab.get(activeProject));
 
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter((c) => c != null));
-  return node;
-}
+// el、button、buildTodoForm 等共用函式在 shared.js（New Todo 小視窗也用）
 
 // session 紀錄：「#### YYYY-MM-DD」日期小標題顯示成小標，其他照原文
 function notesNodes(notes) {
@@ -39,14 +35,6 @@ function notesNodes(notes) {
   return nodes;
 }
 
-function button(text, onClick, props = {}) {
-  const b = el('button', { textContent: text, ...props });
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onClick(e);
-  });
-  return b;
-}
 
 // ---------------- Project Panel ----------------
 
@@ -303,16 +291,14 @@ $('settings-back').addEventListener('click', () => leaveView('settings-view'));
 // 資料層在 src/todos.js，分組由主程序算好（每筆帶 group）
 
 const TODO_STATUS = { open: 'Open', waiting: 'Waiting', done: 'Done', cancelled: 'Cancelled' };
-const TODO_EFFORT = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const TODO_GROUP = {
   overdue: 'Overdue', today: 'Today', next7Days: 'Next 7 Days', later: 'Later',
   report: 'Report When Done', none: 'No Due Date',
 };
-const DUE_KIND = { date: 'Date', report: 'Report when done', none: 'No due date' };
 
 let todoData = null; // 最近一次 keel.listTodos() 的結果
 let todoTab = 'open'; // open：進行中＋等回覆；done：完成＋取消
-let todoForm = null; // { mode: 'new' | 'edit', todo? }
+let todoForm = null; // 正在 Edit 的 { mode: 'edit', todo }；New Todo 在獨立的小視窗
 const todoFilter = { q: '', category: '', effort: '', tag: '', assignee: '' };
 let todoPeriod = 'all'; // Done 分頁的期間（依結束日期）
 const TODO_PERIOD = { all: 'All Time', thisMonth: 'This Month', lastMonth: 'Last Month', last3Months: 'Last 3 Months', thisYear: 'This Year' };
@@ -338,8 +324,6 @@ function dueText(t) {
   if (d === 0) return `${t.due}（今天）`;
   return `${t.due}（${d} 天後）`;
 }
-
-const whereText = (t) => `${t.inTodoProject ? 'Todo' : t.projectName}${t.task ? ` / ${t.task}` : ''}`;
 
 function todoMatches(t) {
   const f = todoFilter;
@@ -501,11 +485,11 @@ function todoSessionButtons(t, project, taskNames, rerender) {
   ];
 }
 
-// 打開 Todo 頁面：展開某個待辦，或開 New Todo 表單（newFor：預設的專案路徑；空字串＝不指定）
+// 打開 Todo 頁面並展開某個待辦；newFor 有給時改開 New Todo 小視窗（預設的專案路徑，空字串＝不指定），不切換畫面
 function openTodoPage(opts = {}) {
   const { todo, newFor } = opts;
+  if ('newFor' in opts) return keel.openTodoWindow(newFor || '');
   if (todo) todoExpanded.add(todoKey(todo));
-  if ('newFor' in opts) todoForm = { mode: 'new', projectDir: newFor || '' };
   todoTab = 'open';
   showTodos();
 }
@@ -532,7 +516,6 @@ async function removeTodo(t, rerender) {
   rerender();
 }
 
-const sameDir = (a, b) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
 const todoTaskNames = (dir) => todoData?.projects.find((p) => sameDir(p.path, dir))?.tasks || [];
 
 function todoRow(t, rerender) {
@@ -559,7 +542,7 @@ function todoRow(t, rerender) {
         renderTodos();
       });
       return chip;
-    }), !t.tags.length && todoTagging.has(key) ? el('span', { className: 'todo-tag muted', textContent: '標籤產生中…' }) : null),
+    }), todoTagging.has(key) ? el('span', { className: 'todo-tag muted', textContent: t.tags.length ? '標籤補充中…' : '標籤產生中…' }) : null),
     el('span', { className: 'spacer' }),
     el('span', { className: 'todo-meta', textContent: whereText(t), title: t.projectDir }),
     t.category ? el('span', { className: 'todo-meta', textContent: t.category }) : null,
@@ -607,141 +590,25 @@ function todoRow(t, rerender) {
       el('div', { className: 'todo-log-add' }, logInput, button('Add', addLog))));
 }
 
-// New Todo／Edit 表單。專案建立後不能改（要搬檔案，之後再做）
+// Edit 表單（在 Todo 頁面上方）；New Todo 改在獨立的小視窗（todo-window.html）
 function todoFormView(rerender) {
-  const d = todoData;
-  const editing = todoForm.mode === 'edit';
-  const t = editing ? todoForm.todo : {};
-  const input = (value, placeholder) => el('input', { className: 'task-input', value: value || '', placeholder: placeholder || '' });
-  const select = (options, value) => el('select', { className: 'task-input' },
-    ...options.map(([v, label]) => el('option', { value: v, textContent: label, selected: v === value })));
-
-  const title = input(t.title, '要做什麼，例如：聯絡板廠確認交期');
-  // 專案：統一 Todo 專案（不屬於專案）＋ Project Panel 的專案
-  const projectOptions = [
-    ...(d.todoProject ? [[d.todoProject, '（不屬於專案）統一 Todo 專案']] : []),
-    ...d.projects.filter((p) => !p.isTodoProject).map((p) => [p.path, p.name]),
-  ];
-  const preset = todoForm.projectDir && projectOptions.find(([v]) => sameDir(v, todoForm.projectDir))?.[0];
-  const project = select(projectOptions, editing ? t.projectDir : (preset || d.todoProject || projectOptions[0]?.[0]));
-  if (editing) {
-    if (!projectOptions.some(([v]) => v === t.projectDir)) project.append(el('option', { value: t.projectDir, textContent: whereText(t), selected: true }));
-    project.disabled = true;
-    project.title = '建立後不能改專案';
-  }
-  const task = el('select', { className: 'task-input' });
-  const fillTasks = () => {
-    const p = d.projects.find((x) => x.path === project.value);
-    const names = p ? p.tasks : [];
-    task.replaceChildren(el('option', { value: '', textContent: '（不指定 Task）' }),
-      ...[...new Set([...names, ...(t.task ? [t.task] : [])])].map((n) => el('option', { value: n, textContent: n, selected: n === t.task })));
-  };
-  fillTasks();
-  project.addEventListener('change', fillTasks);
-
-  const category = select([['', '（不指定）'], ...[...new Set([...d.categories, ...(t.category ? [t.category] : [])])].map((c) => [c, c])], t.category || '');
-  const effort = select(Object.entries(TODO_EFFORT), t.effort || 'normal');
-  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '');
-  const dueKind = select(Object.entries(DUE_KIND), isDate ? 'date' : t.due || (editing ? 'none' : 'date'));
-  const dueDate = el('input', { type: 'date', className: 'task-input todo-date', value: isDate ? t.due : '' });
-  const syncDue = () => { dueDate.classList.toggle('hidden', dueKind.value !== 'date'); };
-  dueKind.addEventListener('change', syncDue);
-  syncDue();
-  const assignee = input(t.assignee, '誰交辦的（選填）');
-  const tags = input((t.tags || []).join(', '), '用逗號分隔，例如：PCB, 板廠');
-  const links = el('textarea', { className: 'task-input goal-input', rows: 2, value: (t.links || []).join('\n'),
-    placeholder: '外部資料夾、檔案或網址，一行一個（選填）' });
-  const description = el('textarea', { className: 'task-input goal-input', rows: 3, value: t.description || '', placeholder: '細節（選填）' });
-
-  // 一句話建立（只在 New Todo）：Claude 填標題、交辦人、期限、份量、類型、標籤；原句放說明；專案不動
-  let quick = null;
-  if (!editing) {
-    const sentence = el('input', { className: 'task-input', placeholder: '一句話描述，例如：王經理說下週三前要跟板廠確認 A 板交期，有點麻煩' });
-    const status = el('span', { className: 'muted todo-quick-status' });
-    const fill = async () => {
-      if (!sentence.value.trim()) return sentence.focus();
-      fillBtn.disabled = true;
-      status.textContent = 'Claude 整理中…';
-      const r = await keel.parseTodo(sentence.value);
-      fillBtn.disabled = false;
-      if (!r.ok) { status.textContent = ''; return alert(r.error); }
-      const f = r.fields;
-      title.value = f.title;
-      assignee.value = f.assignee;
-      effort.value = f.effort;
-      if (f.category) {
-        if (![...category.options].some((o) => o.value === f.category)) category.append(el('option', { value: f.category, textContent: f.category }));
-        category.value = f.category;
-      }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(f.due)) { dueKind.value = 'date'; dueDate.value = f.due; }
-      else dueKind.value = f.due || 'none';
-      syncDue();
-      tags.value = f.tags.join(', ');
-      if (!description.value.trim()) description.value = sentence.value.trim();
-      status.textContent = '已填入，請確認後按 Create';
-      title.focus();
-    };
-    const fillBtn = button('Fill with Claude', fill, { title: '用 Claude 把這句話拆成欄位（claude -p，Haiku，算進訂閱額度）' });
-    sentence.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); fill(); }
-    });
-    quick = [el('label', { textContent: '一句話' }), el('div', { className: 'todo-form-row' }, sentence, fillBtn, status)];
-    setTimeout(() => sentence.focus());
-  }
-
-  const cancel = () => { todoForm = null; rerender(); };
-  const save = async () => {
-    let due = dueKind.value === 'date' ? dueDate.value : dueKind.value;
-    if (due === 'none') due = '';
-    if (dueKind.value === 'date' && !dueDate.value) return alert('請選擇期限日期，或把期限改成其他種類。');
-    if (!editing && !project.value) return alert('請先在 Settings 設定統一 Todo 專案，或加入一個專案。');
-    const fields = {
-      title: title.value, task: task.value, category: category.value, effort: effort.value, due,
-      assignee: assignee.value, tags: tags.value.split(/[,，]/), links: links.value.split(/\r?\n/), description: description.value,
-    };
-    const r = editing ? await keel.updateTodo(t.projectDir, t.name, fields) : await keel.createTodo(project.value, fields);
-    if (!r.ok) return alert(r.error);
-    if (!editing) todoExpanded.add(`${project.value}|${r.name}`);
-    if (r.tagging) {
-      // 主程序在背景請 Claude 補標籤，補好會送 todos:changed；兩分鐘還沒好就不再顯示「產生中」
-      const key = `${project.value}|${r.name}`;
-      todoTagging.add(key);
-      setTimeout(() => { if (todoTagging.delete(key) && currentView() === 'todo-view') renderTodos(); }, 120000);
-    }
-    todoForm = null;
-    rerender();
-  };
-  for (const i of [title, assignee, tags]) {
-    i.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); save(); }
-    });
-  }
-  if (editing) setTimeout(() => title.focus()); // New Todo 先聚焦「一句話」
-  const form = el('div', { className: 'task-form todo-form' },
-    ...(quick || []),
-    el('label', { textContent: '標題' }), title,
-    el('label', { textContent: '專案' }), el('div', { className: 'todo-form-row' }, project, task),
-    el('label', { textContent: '類型' }), el('div', { className: 'todo-form-row' }, category,
-      el('span', { className: 'muted', textContent: '份量' }), effort),
-    el('label', { textContent: '期限' }), el('div', { className: 'todo-form-row' }, dueKind, dueDate),
-    el('label', { textContent: '交辦人' }), assignee,
-    el('label', { textContent: '標籤' }), tags,
-    el('label', { textContent: '連結' }), links,
-    el('label', { textContent: '說明' }), description,
-    el('div', { className: 'task-form-actions' },
-      el('span', { className: 'muted', textContent: 'Ctrl+Enter 儲存、Esc 取消' }),
-      el('span', { className: 'spacer' }),
-      button('Cancel', cancel),
-      button(editing ? 'Save' : 'Create', save, { className: 'primary' })));
-  form.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); save(); }
-    if (e.key === 'Escape') cancel();
-  });
-  return form;
+  const close = () => { todoForm = null; rerender(); };
+  return buildTodoForm({ data: todoData, mode: 'edit', todo: todoForm.todo, onSaved: close, onCancel: close });
 }
 
 // 主程序改了待辦（目前是背景補好標籤）：重讀
-keel.onTodosChanged(() => {
+// 主程序改了待辦（New Todo 小視窗建立、背景補好標籤）：重讀。
+// created：小視窗剛建立的待辦 key（展開它）；tagging：正在背景補標籤（兩分鐘還沒好就不再顯示「補充中」）；tagged：補標籤結束
+const todoTaggedEarly = new Set(); // 補標籤比「建立」通知先到的（很少見），不要再顯示「補充中」
+keel.onTodosChanged((info = {}) => {
+  if (info.tagged && !todoTagging.delete(info.tagged)) todoTaggedEarly.add(info.tagged);
+  if (info.created) {
+    todoExpanded.add(info.created);
+    if (info.tagging && !todoTaggedEarly.delete(info.created)) {
+      todoTagging.add(info.created);
+      setTimeout(() => { if (todoTagging.delete(info.created) && currentView() === 'todo-view') renderTodos(); }, 120000);
+    }
+  }
   if (currentView() === 'todo-view') renderTodos();
   else renderRightPanel();
 });
@@ -751,11 +618,7 @@ $('sidebar-todos').addEventListener('click', showTodos);
 $('todo-back').addEventListener('click', () => leaveView('todo-view'));
 $('todo-settings').addEventListener('click', () => showSettings('todo'));
 $('todo-refresh').addEventListener('click', () => renderTodos());
-$('todo-new').addEventListener('click', () => {
-  todoForm = { mode: 'new' };
-  todoTab = 'open';
-  renderTodos();
-});
+$('todo-new').addEventListener('click', () => keel.openTodoWindow(''));
 
 // ---------------- Session 狀態：Working／Needs you ----------------
 // 讀 Claude Code 設定的 terminal 標題（實測行為、文件沒寫，改版可能失效）：

@@ -13,7 +13,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 - **Todo 頁面**：Project Panel 右上角或 Sidebar 的 `Todos`，集中列出所有專案的待辦（存成各專案 `todos/` 底下的 Markdown 檔）。
   - 最上方顯示待辦總數、逾期、7 天內到期；清單依期限分組（Overdue、Today、Next 7 Days、Later、Report When Done、No Due Date）。
   - 搜尋同時找進行中與已完成的待辦，日期也搜得到（例如輸入 `2026-03`）；可依類型、份量、標籤、交辦人篩選，點清單上的標籤也能直接篩選。`Done` 分頁可選期間（本月、上月、近三個月、今年），並顯示這段期間完成幾筆、各類型多少，方便回顧。
-  - `New Todo` 手動填表：專案與 Task、類型、份量、期限、交辦人、標籤、連結、說明。沒填標籤的話，存檔後 Claude 會在背景補上。點一列展開可 `Edit`、改狀態、新增處理紀錄、開啟連結與附件資料夾、`Delete`（會先警告附件資料夾會一起刪除）。
+  - `New Todo` 手動填表：專案與 Task、類型、份量、期限、交辦人、標籤、連結、說明。存檔後 Claude 會在背景補充標籤：你填的會保留，只補上漏掉的（優先沿用已有的標籤），讓之後用標籤篩選不容易漏。
+  - `New Todo` 會打開一個獨立的小視窗，永遠在最上層，session 進行中也能隨手記一筆；打到一半按 ✕ 或 Esc 先收起來，內容會保留，再按 `New Todo` 叫回來。點一列展開可 `Edit`、改狀態、新增處理紀錄、開啟連結與附件資料夾、`Delete`（會先警告附件資料夾會一起刪除）。
   - 還沒設定統一 Todo 專案時，頁面上方會提示，可直接 `Use Default` 或 `Choose Folder`。
   - 從待辦開 session：屬於 Task 的按 `Open Session`；只屬於專案的可開未歸類 session（`New Session`），或 `Make Task` 升級成 Task 再開。Claude 會先讀待辦檔，處理紀錄與狀態也會寫回待辦。
   - Project View 新增 Todos 區塊，列出這個專案進行中的待辦與 session 按鈕；`New Todo` 預設為這個專案。

@@ -43,7 +43,53 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // 隱藏中的 New Todo 小視窗不能讓 Keel 關不掉
+  win.on('closed', () => { if (todoWin && !todoWin.isDestroyed()) todoWin.destroy(); });
 }
+
+// ---- New Todo 小視窗：獨立視窗、永遠在最上層，session 進行中也能新增待辦 ----
+// ✕ 或 Esc 只是隱藏（打到一半的內容保留），Create／Cancel 才真的關掉；已開著時再按 New Todo 只是叫出來（不換預設專案）
+let todoWin = null;
+function openTodoWindow(presetDir) {
+  if (todoWin && !todoWin.isDestroyed()) {
+    todoWin.show();
+    todoWin.focus();
+    return;
+  }
+  todoWin = new BrowserWindow({
+    width: 640,
+    height: 630,
+    title: 'New Todo',
+    alwaysOnTop: true,
+    backgroundColor: '#1e1e1e',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  todoWin.setMenu(null);
+  todoWin.loadFile(path.join(__dirname, 'renderer', 'todo-window.html'), { query: { project: presetDir || '' } });
+  todoWin.on('close', (e) => {
+    if (todoWin.keelClosing) return;
+    e.preventDefault();
+    todoWin.hide();
+  });
+}
+function closeTodoWindow() {
+  if (!todoWin || todoWin.isDestroyed()) return;
+  todoWin.keelClosing = true;
+  todoWin.close();
+  todoWin = null;
+}
+ipcMain.handle('todoWindow:open', (_e, presetDir) => openTodoWindow(presetDir));
+ipcMain.handle('todoWindow:hide', () => todoWin?.hide());
+// info：{ created, tagging }（Create）或 null（Cancel）
+ipcMain.handle('todoWindow:done', (_e, info) => {
+  closeTodoWindow();
+  if (info) send('todos:changed', info);
+  win?.focus();
+});
 
 // 視窗上方的選單：Version（開發者、版本號與版本日期，來自 package.json）＋ Settings（任何畫面都能開設定頁）
 function createMenu() {
@@ -193,20 +239,21 @@ ipcMain.handle('todos:parse', async (_e, sentence) => {
   return r.ok ? { ok: true, fields: todos.normalizeParsed(r.data, categories) } : r;
 });
 
-// 手動建立時沒填標籤：存檔後在背景請 Claude 補上（不讓使用者等），補好通知畫面重讀；失敗就維持沒有標籤
+// 建立後在背景請 Claude 補標籤（不讓使用者等）：使用者填的全部保留，只加上缺少的（mergeTags），優先沿用既有標籤；
+// 補完（或失敗、沒有要加的）都送 todos:changed 帶 tagged，讓畫面拿掉「標籤補充中」
 async function autoTag(dir, name) {
+  const key = `${dir}|${name}`;
   const t = todos.readTodos(dir).find((x) => x.name === name);
-  if (!t || t.tags.length) return;
+  if (!t) return send('todos:changed', { tagged: key });
   const { all } = collectTodos();
-  const r = await askClaude(todos.tagSchema(), todos.tagPrompt({ tags: existingTags(all) }),
+  const r = await askClaude(todos.tagSchema(), todos.tagPrompt({ tags: existingTags(all), given: t.tags }),
     [`標題：${t.title}`, t.category && `類型：${t.category}`, t.description && `說明：${t.description}`].filter(Boolean).join('\n'));
-  const fresh = todos.readTodos(dir).find((x) => x.name === name);
-  const tags = r.ok ? todos.normalizeTags(r.data.tags) : [];
-  if (!fresh || fresh.tags.length || !tags.length) return; // 期間被刪除或使用者已自己填了
+  const fresh = todos.readTodos(dir).find((x) => x.name === name); // 期間使用者可能改過或刪掉
+  const merged = fresh && r.ok ? todos.mergeTags(fresh.tags, r.data.tags) : null;
   try {
-    todos.updateTodo(dir, name, { tags });
-    send('todos:changed');
+    if (merged && merged.length > fresh.tags.length) todos.updateTodo(dir, name, { tags: merged });
   } catch { /* 檔案被改壞等：不補 */ }
+  send('todos:changed', { tagged: key });
 }
 
 // Project View 的 Todo 區塊：這個專案進行中、等回覆的待辦（依期限排序）＋ 已結束的數量
@@ -238,13 +285,12 @@ ipcMain.handle('todos:list', () => {
     categories: view.todo.categories,
   };
 });
-// 回傳 tagging: true 表示沒填標籤、正在背景補
+// 每筆建立後都在背景補標籤（有填也補充）；tagging: true 讓畫面顯示「標籤補充中」
 ipcMain.handle('todos:create', (_e, dir, fields) => {
   try {
     const name = todos.createTodo(dir, fields);
-    const tagging = !todos.normalizeTags(fields.tags).length;
-    if (tagging) autoTag(dir, name);
-    return { ok: true, name, tagging };
+    autoTag(dir, name);
+    return { ok: true, name, tagging: true };
   } catch (err) {
     return { ok: false, error: err.message };
   }

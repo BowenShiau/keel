@@ -234,7 +234,8 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 |---|---|
 | 看所有待辦 | Project Panel 或 Sidebar 的 `Todos`。上方是統計（`Open`、`Overdue`、`Due in 7 Days`），清單依期限分組：Overdue、Today、Next 7 Days（明天到第 7 天）、Later、Report When Done、No Due Date |
 | 找待辦 | Search：**同時搜尋進行中與已結束的**，範圍是標題、說明、標籤、交辦人、類型、專案、處理紀錄與日期（輸入 `2026-03` 找那個月建立、到期或結束的）；多個字用空白隔開表示都要符合。也可依類型、份量、標籤、交辦人篩選，或直接點清單上的標籤（再點一次取消） |
-| 新增（手動） | `New Todo` → 填標題、專案（預設統一 Todo 專案）與 Task、類型、份量、期限、交辦人、標籤（逗號分隔；沒填的話存檔後 Claude 在背景補上）、連結（一行一個）、說明 → `Create`（Ctrl+Enter） |
+| 新增的視窗 | 按任何一個 `New Todo`（右側面板、Todo 頁面、Project View）會打開**獨立的 New Todo 小視窗**，永遠在最上層，不會離開目前的 session。打到一半要先做別的：按 ✕ 或 Esc 收起來，內容保留，再按 `New Todo` 叫回來。`Create` 存檔並關掉，`Cancel` 丟掉內容並關掉 |
+| 新增（手動） | `New Todo` → 填標題、專案（預設統一 Todo 專案）與 Task、類型、份量、期限、交辦人、標籤（逗號分隔；存檔後 Claude 會在背景補充：你填的保留，只補漏掉的，補到總共 4 個）、連結（一行一個）、說明 → `Create`（Ctrl+Enter） |
 | 新增（一句話） | `New Todo` 最上方的「一句話」輸入一句話（例如「王經理說下週三前要跟板廠確認 A 板交期，有點麻煩」）→ Enter 或 `Fill with Claude`。約 5 秒後 Claude 填好標題、交辦人、期限、份量、類型、標籤，原句放進說明；專案不會改。確認後再按 `Create` |
 | 看詳細、加處理紀錄 | 點一列展開；底下輸入框 Enter 新增一筆 `- 日期：內容` |
 | 改狀態 | 點狀態標籤：`Open`、`Waiting`（等回覆）、`Done`、`Cancelled` |
@@ -372,9 +373,9 @@ closed:                 # 完成或取消的日期
 │ src/projects.js  專案清單（ProjectStore）        │ IPC  │ src/renderer/renderer.js         │
 │ src/tasks.js     進度檔讀寫、_index、監看、提示詞 │◄────►│ src/renderer/style.css           │
 │ src/rules.js     CLAUDE.md 的 Keel 規則         │      │ 只能呼叫 window.keel.*           │
-│ src/linked.js    關聯資料夾（settings.local）    │      │                                  │
-│ src/todos.js     待辦讀寫、分組、一句話 prompt   │      │                                  │
-│ src/settings.js  settings.json、統一 Todo 專案   │      │                                  │
+│ src/linked.js    關聯資料夾（settings.local）    │      │ src/renderer/shared.js（共用）   │
+│ src/todos.js     待辦讀寫、分組、一句話 prompt   │      │ src/renderer/todo-window.*      │
+│ src/settings.js  settings.json、統一 Todo 專案   │      │  （New Todo 小視窗）             │
 └──────────────────────────────────────────────────┘      └──────────────────────────────────┘
                         ▲ src/preload.js：contextBridge 只開放 window.keel 這組 API
 ```
@@ -384,14 +385,16 @@ closed:                 # 完成或取消的日期
 
 | 檔案 | 主要內容 |
 |---|---|
-| `src/main.js` | `findClaude()` 從 PATH 找 `claude.exe`；`claudeArgs()` 組啟動參數；所有 IPC handler；`Version` 選單 |
+| `src/main.js` | `findClaude()` 從 PATH 找 `claude.exe`；`claudeArgs()` 組啟動參數；所有 IPC handler；`Version`／`Settings` 選單；New Todo 小視窗（`openTodoWindow`，✕ 只隱藏）；`askClaude`（背景跑 `claude -p`）、`autoTag` |
 | `src/projects.js` | `ProjectStore`：合併 `~/.claude/projects` 掃描結果（讀每個資料夾最新 jsonl 前 256 KB 的 `cwd`，只留有 `CLAUDE.md` 的）與手動加入的專案 |
 | `src/tasks.js` | `parseTask`（frontmatter、目標、現況與結論、session 標題與紀錄）、`createTask`／`setGoal`／`setStatus`／`deleteTask`／`appendSession`、`writeIndex`、`watchTasks`、`taskPrompt`／`commitPrompt`／`endPrompt` |
 | `src/rules.js` | `rulesStatus`（`missing-file`／`missing`／`outdated`／`ok`）、`applyRules`（保留 CRLF、只改標記之間） |
 | `src/linked.js` | 讀寫 `.claude/settings.local.json` 的 `additionalDirectories`（其他設定原樣保留、JSON 壞掉不覆寫）、`folderInfo`、`gitState`（`no-git`／`ignored`／`tracked`／`untracked`）、`ignoreSettings` |
-| `src/todos.js` | `parseTodo`、`readTodos`／`readAllTodos`、`createTodo`／`updateTodo`／`addLog`、`groupByDue`／`summarize`／`reminders`／`doneTodos`、`sessionPrompt`（從待辦開 session 的初始 prompt）、`parsePrompt`／`parseSchema`／`normalizeParsed`（一句話建立） |
+| `src/todos.js` | `parseTodo`、`readTodos`／`readAllTodos`、`createTodo`／`updateTodo`／`addLog`／`deleteTodo`、`groupByDue`／`summarize`／`reminders`／`doneTodos`、`sessionPrompt`（從待辦開 session 的初始 prompt）、`parsePrompt`／`parseSchema`／`normalizeParsed`（一句話建立）、`tagPrompt`／`tagSchema`／`normalizeTags`（補標籤） |
 | `src/settings.js` | `SettingsStore`（預設值、檢查、寫回 `settings.json`）、`prepareTodoProject`（沒有 `CLAUDE.md` 就建一份） |
-| `src/renderer/renderer.js` | Project Panel、右側面板（期限提醒與待辦）、Settings、Todo 頁面與表單、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖、Todos 區塊）、session 建立與關閉、Composer、Splitter |
+| `src/renderer/renderer.js` | Project Panel、右側面板（期限提醒與待辦）、Settings、Todo 頁面（Edit 表單）、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖、Todos 區塊）、session 建立與關閉、Composer、Splitter |
+| `src/renderer/shared.js` | 主視窗與小視窗共用：`el`、`button`、待辦顯示文字、`buildTodoForm`（New Todo／Edit 表單，含一句話建立） |
+| `src/renderer/todo-window.html`／`.js` | New Todo 小視窗：讀一次 `listTodos()` 後顯示表單；`Create`／`Cancel` 通知主程序關掉，Esc 只隱藏 |
 
 ### IPC 一覽
 
@@ -409,12 +412,15 @@ closed:                 # 完成或取消的日期
 | `todos:list` / `project` | 畫面 → 主程序 | 所有待辦（分組、統計、期限提醒、Done；Todo 頁面與右側面板共用）、單一專案的待辦 |
 | `todos:create` / `update` / `addLog` | 畫面 → 主程序 | 寫待辦檔，回傳 `{ ok, error }` |
 | `todos:open` / `attachments` / `openLink` | 畫面 → 主程序 | VS Code 開待辦檔、開附件資料夾、開連結 |
+| `todos:delete` | 畫面 → 主程序 | 刪除待辦檔與附件資料夾 |
+| `todoWindow:open` / `hide` / `done` | 畫面 → 主程序 | 打開（或叫出）New Todo 小視窗、收起來、`Create`／`Cancel` 後關掉 |
 | `todos:parse` | 畫面 → 主程序 | 一句話建立：背景跑 `claude -p`，回傳欄位 |
 | `session:start` / `session:kill` | 畫面 → 主程序 | 建立／結束 pty |
 | `pty:input` / `pty:resize` | 畫面 → 主程序（單向） | 鍵盤輸入、視窗大小 |
 | `pty:data` / `pty:exit` | 主程序 → 畫面 | terminal 輸出、`claude` 結束 |
 | `tasks:changed` | 主程序 → 畫面 | 進度檔有變動，重繪 Project View |
 | `menu:settings` | 主程序 → 畫面 | 選單列的 `Settings` 被按下，打開設定頁面 |
+| `todos:changed` | 主程序 → 畫面 | 小視窗建立了待辦（帶 `created`、`tagging`）或背景補好標籤，主視窗重讀 |
 | `image:save` / `folder:reveal` | 畫面 → 主程序 | 存貼上的圖片、在檔案總管開啟 |
 
 ### Session 怎麼啟動
