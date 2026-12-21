@@ -1,9 +1,9 @@
 ---
 type: task
-status: Active
+status: Done
 summary: 已實作並隨 v0.2.0 發布；待使用者實際使用，並在 Claude Code 升級後確認仍有效
 created: 2026-12-18
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 # Session 狀態顯示
 
