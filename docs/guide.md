@@ -68,6 +68,7 @@ npm start
 | 元素 | 說明 |
 |---|---|
 | 專案卡片 | 名稱、路徑、Task 狀態統計（例如 `2 Active · 1 Done`）、上次使用時間、各 [Session 狀態](#session-狀態)的數量（例如 `Working 1`、`Needs you 2`，0 的不顯示） |
+| `Review` | 打開 Review 頁面（近一個月的 session 紀錄與待辦，週報用） |
 | `Todos` | 打開 Todo 頁面 |
 | `Add Project` | 手動加入一個資料夾 |
 | `Refresh` | 重新掃描專案清單（右側面板也一起更新） |
@@ -102,7 +103,7 @@ npm start
 
 | 元素 | 說明 |
 |---|---|
-| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；`Todos` 打開 Todo 頁面；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
+| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；`Todos` 打開 Todo 頁面；`Review` 打開 Review 頁面；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
 | **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Remote`、`Commit & Push`、`End Session` 只在 session 分頁出現（`Remote` 見[遠端操作](#遠端操作remote)）；`New Session` 開一個未歸類 session |
 | **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，前面的圓點是狀態（藍色閃爍＝Working、黃色＝Needs you、空心＝Ended），滑過看狀態、開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」；遠端操作開著時有 `Remote` 標籤 |
 | **Terminal** | xterm.js 畫面。選單式問題（例如信任資料夾）要先點這裡再用鍵盤操作；選取文字後 Ctrl+C 複製，沒選取時 Ctrl+C 照常送給 `claude` |
@@ -162,8 +163,8 @@ Tasks                                          [New Task] [New Session（未歸�
 | 想做的事 | 操作 |
 |---|---|
 | 在 Task 底下開新 session | Task 列的 `New Session`。Claude 會先讀進度檔並說明現況 |
-| 不屬於任何 Task 的對話 | `New Session（未歸類）`、分頁列的 `+` 或 Toolbar 的 `New Session`。`End Session` 時 Claude 會建議歸到哪個 Task |
-| 接續舊 session | 展開 Task → 該 session 的 `Resume`（`claude --resume <UUID>`）。transcript 只在原本那台電腦上，換電腦接不回來 |
+| 不屬於任何 Task 的對話 | `New Session（未歸類）`、分頁列的 `+`、Toolbar 的 `New Session`，或 Task 清單最下面「未歸類」的 `New Session`。紀錄先寫在 `tasks/未歸類.md`；`End Session` 時 Claude 建議把這段搬到哪個 Task（或開新 Task、留在未歸類），你確認後整段搬過去。沒寫任何紀錄的 session，關閉時 Keel 會把它的空標題刪掉 |
+| 接續舊 session | 展開 Task → 該 session 的 `Resume`（`claude --resume <UUID>`）。session 依最後活動排序，時間顯示「開始時間 → 最後日期」。transcript 只在原本那台電腦上，換電腦接不回來 |
 | 存檔（不關閉） | `Commit & Push` |
 | 結束 | `End Session` → 看完回報 → `Close Session` |
 
@@ -183,7 +184,7 @@ Tasks                                          [New Task] [New Session（未歸�
 
 Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由 Claude 執行（指令內容在 `src/tasks.js` 的 `commitPrompt`／`endPrompt`）：
 
-1. 更新進度檔：現況與結論、本 session 的紀錄與一句話標題、frontmatter。未歸類的 session：`Commit & Push` 跳過這步；`End Session` 先建議歸到哪個 Task，等你確認才寫。
+1. 更新進度檔：現況與結論、本 session 的紀錄與一句話標題、frontmatter。未歸類的 session：更新 `tasks/未歸類.md` 裡自己的紀錄；`End Session` 先建議搬到哪個 Task，等你確認才搬。從沒有指定 Task 的待辦開的 session：寫回待辦檔的處理紀錄與狀態。
 2. commit **所有**未 commit 的變更（訊息由 Claude 依內容撰寫），再 push 到目前分支的遠端。
 3. 不是 git repo、沒有遠端、push 失敗時停下來說明。**不會** force push、改寫歷史、自行建遠端或分支。
 4. 回報 commit hash 與 push 結果（`End Session` 另附下次的下一步）。
@@ -192,7 +193,7 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 
 ### Composer 小技巧
 
-- Claude 有開 bracketed paste 時，整段以「貼上」送出，換行不會被當成送出；最後 Keel 自動補一個 Enter。
+- Claude 有開 bracketed paste 時，整段以「貼上」送出，換行不會被當成送出；最後 Keel 自動補一個 Enter。Enter 會等 terminal 安靜 0.3 秒（Claude Code 處理完貼上，例如圖片路徑轉附件）再送，Claude 正在輸出時最多等 3 秒。萬一還是停在輸入框，點 terminal 按 Enter。
 - 貼上圖片：存成 `%TEMP%\keel-images\img-<時間>.png`，把路徑插入游標處。
 - 拖入檔案：插入原始路徑（含空白時加引號）；從瀏覽器拖來、沒有本機路徑的圖片會先存成暫存檔。
 
@@ -243,12 +244,26 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 | 開連結、附件資料夾 | 展開後點連結（網址用瀏覽器、路徑用系統預設程式）；`Attachments` 開 `todos/<檔名>/`，不存在時按 `Create Attachments Folder` 建立 |
 | 回顧做完的 | `Done` 分頁：完成與取消的，最近結束的在前；可選期間（This Month、Last Month、Last 3 Months、This Year、All Time），上方顯示這段期間完成、取消各幾筆與各類型完成數 |
 | 刪除 | 展開後 `Delete`。會先警告：待辦檔與附件資料夾 `todos/<檔名>/` 一起刪除，只有 commit 進 git 過才救得回來。只是不做了建議改成 `Cancelled` |
-| 開 session 處理 | 屬於 Task 的按 `Open Session`；沒有 Task 的按 `New Session`（未歸類）或 `Make Task`（用標題建 Task、說明當目標）。Claude 會先讀待辦檔，處理重點寫回處理紀錄、等回覆改 `waiting`、做完改 `done` |
+| 開 session 處理 | 屬於 Task 的按 `Open Session`；沒有 Task 的按 `New Session` 或 `Make Task`（用標題建 Task、說明當目標）。Claude 會先讀待辦檔，處理重點寫回處理紀錄、等回覆改 `waiting`、做完改 `done`。沒有 Task 的 `New Session`：Keel 在處理紀錄記一行 `Keel 開 session <UUID>`，紀錄以待辦檔為準，不寫進「未歸類」 |
 
 - 「一句話」是在背景執行你本機的 `claude -p`（Haiku），**只用你自己的訂閱登入**：Keel 呼叫時移除 `ANTHROPIC_API_KEY`，用量算進訂閱額度，不另外計費；也不會把你的 `CLAUDE.md` 送出去。
 - 統一 Todo 專案還沒設定時，Todo 頁面上方會提示，可直接 `Use Default`（`文件\Keel Todo`）或 `Choose Folder`。
 - Claude 在 session 裡改了待辦檔，Todo 頁面不會自動更新，按 `Refresh`。
 - 不需要 session 的提醒類（採購、申請料號…）不按 session 按鈕即可。
+
+### Review（回顧）
+
+每週報告「上週做了什麼」用。Project Panel 右上角或 Sidebar 的 `Review`。
+
+| 想做的事 | 操作 |
+|---|---|
+| 看近一個月做了什麼 | 列出近 30 天所有專案（含統一 Todo 專案）的 session 紀錄與待辦，從今天往回每 7 天一組、新的在上。每項標來源：`Task`、`未歸類`、`Todo` |
+| 看某一項的紀錄 | 點一列展開。session 依紀錄裡的 `#### 日期` 拆開，跨兩組的兩組都會出現（各自只顯示那幾天）；待辦顯示處理紀錄、建立與結束 |
+| 開資料夾、檔案、session | `Folder` 開專案資料夾；`Progress File`／`Todo File` 用 VS Code 開進度檔或待辦檔；`Resume` 接續那個 session（已開著就是 `Go to`）。待辦接續 Keel 在處理紀錄記下的最後一個 session |
+| 寫週報 | 每組的 `Copy Markdown` 複製那 7 天；右上角 `Copy All Markdown` 複製整個月 |
+
+- 純讀檔整理，不呼叫 Claude、不花 token。資料是按 `Review` 或 `Refresh` 當下讀的。
+- 沒有 `#### 日期` 小標題的舊紀錄算在 session 開始那天；沒有任何紀錄的 session 不列。
 
 ### Settings
 
@@ -419,15 +434,16 @@ closed:                 # 完成或取消的日期
 |---|---|
 | `src/main.js` | `findClaude()` 從 PATH 找 `claude.exe`；`claudeArgs()` 組啟動參數；所有 IPC handler；`Version`／`Settings` 選單；New Todo 小視窗（`openTodoWindow`，✕ 只隱藏）；`askClaude`（背景跑 `claude -p`）、`autoTag` |
 | `src/projects.js` | `ProjectStore`：合併 `~/.claude/projects` 掃描結果（讀每個資料夾最新 jsonl 前 256 KB 的 `cwd`，只留有 `CLAUDE.md` 的）與手動加入的專案 |
-| `src/tasks.js` | `parseTask`（frontmatter、目標、現況與結論、session 標題與紀錄）、`createTask`／`setGoal`／`setStatus`／`deleteTask`／`appendSession`、`writeIndex`、`watchTasks`、`taskPrompt`／`commitPrompt`／`endPrompt` |
+| `src/tasks.js` | `parseTask`（frontmatter、目標、現況與結論、session 標題與紀錄、最後日期與排序）、`createTask`／`setGoal`／`setStatus`／`deleteTask`／`appendSession`、「未歸類」Task（`ensureUnassigned`、`removeEmptySession`）、`writeIndex`、`watchTasks`、`taskPrompt`／`unassignedPrompt`／`commitPrompt`／`endPrompt` |
+| `src/review.js` | Review 頁面：`weekRanges`（從今天往回每 7 天一組）、`splitDays`（session 紀錄依日期小標題拆開）、`buildReview`（分組、排序、Markdown） |
 | `src/rules.js` | `rulesStatus`（`missing-file`／`missing`／`outdated`／`ok`）、`applyRules`（保留 CRLF、只改標記之間） |
 | `src/linked.js` | 讀寫 `.claude/settings.local.json` 的 `additionalDirectories`（其他設定原樣保留、JSON 壞掉不覆寫）、`folderInfo`、`gitState`（`no-git`／`ignored`／`tracked`／`untracked`）、`ignoreSettings` |
-| `src/todos.js` | `parseTodo`、`readTodos`／`readAllTodos`、`createTodo`／`updateTodo`／`addLog`／`deleteTodo`、`groupByDue`／`summarize`／`reminders`／`doneTodos`、`sessionPrompt`（從待辦開 session 的初始 prompt）、`parsePrompt`／`parseSchema`／`normalizeParsed`（一句話建立）、`tagPrompt`／`tagSchema`／`normalizeTags`（補標籤） |
+| `src/todos.js` | `parseTodo`、`readTodos`／`readAllTodos`、`createTodo`／`updateTodo`／`addLog`／`deleteTodo`、`groupByDue`／`summarize`／`reminders`／`doneTodos`、`sessionPrompt`（從待辦開 session 的初始 prompt）、`sessionRules`／`sessionLog`／`logSessions`（沒有指定 Task 的待辦開的 session：系統提示、處理紀錄裡的 session UUID）、`parsePrompt`／`parseSchema`／`normalizeParsed`（一句話建立）、`tagPrompt`／`tagSchema`／`normalizeTags`（補標籤） |
 | `src/settings.js` | `SettingsStore`（預設值、檢查、寫回 `settings.json`）、`prepareTodoProject`（沒有 `CLAUDE.md` 就建一份） |
 | `src/remote.js` | `RemoteSession`：遠端操作的本機伺服器（只綁 127.0.0.1）、token＋PIN、單一裝置、Origin 檢查、時限、心跳、resume key、快照後轉送；`pageFiles()` 列出手機網頁的檔案 |
 | `src/tunnel.js` | `findCloudflared`（PATH → winget 預設位置）、`startTunnel`（啟動 Quick Tunnel、從 stderr 或 `/quicktunnel` 取網址） |
 | `src/remote/` | 手機網頁（`index.html`、`style.css`、`remote.js`）：PIN、xterm.js＋addon-fit 依手機算大小、快捷按鈕、觸控捲動（Claude Code 全螢幕模式時送 SGR 滑鼠滾輪）、自動接回 |
-| `src/renderer/renderer.js` | Project Panel、右側面板（期限提醒與待辦）、Settings、Todo 頁面（Edit 表單）、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖、Todos 區塊）、session 建立與關閉、Composer、Splitter |
+| `src/renderer/renderer.js` | Project Panel、右側面板（期限提醒與待辦）、Settings、Todo 頁面（Edit 表單）、Review 頁面、Sidebar、分頁、Project View（含關聯資料夾的清單、表單與 SVG 資料夾圖、Todos 區塊）、session 建立與關閉、Composer、Splitter |
 | `src/renderer/shared.js` | 主視窗與小視窗共用：`el`、`button`、待辦顯示文字、`buildTodoForm`（New Todo／Edit 表單，含一句話建立） |
 | `src/renderer/todo-window.html`／`.js` | New Todo 小視窗：讀一次 `listTodos()` 後顯示表單；`Create`／`Cancel` 通知主程序關掉，Esc 只隱藏 |
 
@@ -438,6 +454,7 @@ closed:                 # 完成或取消的日期
 | `projects:list` / `add` / `remove` | 畫面 → 主程序 | 專案清單 |
 | `tasks:list` | 畫面 → 主程序 | 讀 Task 清單；同時開始監看 `tasks/`、重新產生 `_index.md` |
 | `tasks:create` / `setGoal` / `setStatus` / `delete` | 畫面 → 主程序 | 寫進度檔，回傳 `{ ok, error }` |
+| `review:get` | 畫面 → 主程序 | Review 頁面的資料：近 30 天的分組、項目與 Markdown |
 | `tasks:open` | 畫面 → 主程序 | 用 VS Code 開進度檔 |
 | `tasks:prompt` | 畫面 → 主程序 | 取得 `Commit & Push`／`End Session` 指令文字 |
 | `rules:status` / `apply` / `skip` | 畫面 → 主程序 | Keel 規則 |
@@ -469,9 +486,10 @@ closed:                 # 完成或取消的日期
 | 情況 | 參數 |
 |---|---|
 | Task 底下的新 session | Keel 先產生 UUID 並寫入進度檔的 session 標題，再執行 `claude --session-id <UUID> --name <Task> --append-system-prompt <進度檔規則> "<請先讀進度檔並說明現況>"` |
-| 未歸類 session | `claude --session-id <UUID> --append-system-prompt <未歸類規則>` |
-| 從待辦開（`mode.todo`） | 同上兩種，初始 prompt 換成（或加上）「先讀 `todos/<檔名>.md`、處理紀錄與狀態怎麼寫回」（`sessionPrompt`） |
-| `Resume` | `claude --resume <UUID>`；屬於 Task 時再加一次 `--append-system-prompt <進度檔規則>`，讓規則改版前開的 session 也拿到新規則 |
+| 未歸類 session | Keel 先確保 `tasks/未歸類.md` 存在並寫入 session 標題，再執行 `claude --session-id <UUID> --append-system-prompt <未歸類規則>`；session 關閉時標題底下沒有紀錄就刪掉標題 |
+| 從待辦開，有 Task | 同 Task 底下的新 session，初始 prompt 換成「先讀 `todos/<檔名>.md`、處理紀錄與狀態怎麼寫回」（`sessionPrompt`） |
+| 從待辦開，沒有 Task | Keel 先在待辦的處理紀錄記 `Keel 開 session <UUID>`，再執行 `claude --session-id <UUID> --append-system-prompt <待辦規則> "<sessionPrompt>"`；不寫進「未歸類」 |
+| `Resume` | `claude --resume <UUID>`；屬於 Task（含未歸類）或待辦時再加一次 `--append-system-prompt <規則>`，讓規則改版前開的 session 也拿到新規則 |
 
 有勾載入 `CLAUDE.md` 的關聯資料夾時，參數最前面再加上每個資料夾的 `--add-dir <路徑>`（`--add-dir` 可接多個值，放最前面才不會吃掉最後的初始 prompt），並只為這個 session 設 `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`。
 

@@ -13,6 +13,7 @@ const rules = require('./rules');
 const linked = require('./linked');
 const { SettingsStore, prepareTodoProject } = require('./settings');
 const todos = require('./todos');
+const review = require('./review');
 const { RemoteSession, pageFiles } = require('./remote');
 const { startTunnel, INSTALL_COMMAND } = require('./tunnel');
 const QRCode = require('qrcode');
@@ -31,6 +32,7 @@ let win = null;
 let store = null;
 let settings = null;
 const sessions = new Map(); // session id → pty
+const sessionMeta = new Map(); // session id → { cwd, sessionId, task, todo }
 let nextId = 1;
 
 function createWindow() {
@@ -176,12 +178,14 @@ const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLo
 function collectTodos() {
   const view = settingsView();
   const todoProject = view.todoProjectOk ? view.todo.project : '';
+  // 待辦可歸屬的 Task 不含「未歸類」
+  const taskNames = (list) => list.filter((t) => !t.unassigned).map((t) => t.name);
   const projects = store.list().filter((p) => p.exists).map((p) => ({
-    path: p.path, name: p.name, tasks: p.tasks.map((t) => t.name), isTodoProject: !!todoProject && sameDir(p.path, todoProject),
+    path: p.path, name: p.name, tasks: taskNames(p.tasks), isTodoProject: !!todoProject && sameDir(p.path, todoProject),
   }));
   // 統一 Todo 專案不在 Project Panel 清單時也補進來（session 按鈕要知道它有哪些 Task）
   if (todoProject && !projects.some((p) => p.isTodoProject)) {
-    projects.push({ path: todoProject, name: path.basename(todoProject), tasks: tasks.readTasks(todoProject).map((t) => t.name), isTodoProject: true });
+    projects.push({ path: todoProject, name: path.basename(todoProject), tasks: taskNames(tasks.readTasks(todoProject)), isTodoProject: true });
   }
   const dirs = projects.map((p) => p.path);
   // 每筆補上專案名稱、是否在統一 Todo 專案、附件資料夾是否存在
@@ -321,6 +325,14 @@ ipcMain.handle('todos:openLink', async (_e, target) => {
   return error ? { ok: false, error } : { ok: true };
 });
 
+// ---- Review：近一個月所有專案（含統一 Todo 專案）的 session 紀錄與待辦 ----
+ipcMain.handle('review:get', () => {
+  const { projects } = collectTodos();
+  return review.buildReview(projects.map((p) => ({
+    path: p.path, name: p.name, tasks: tasks.readTasks(p.path), todos: todos.readTodos(p.path),
+  })));
+});
+
 // ---- Task ----
 // 畫面讀過某專案的 Task 清單後就開始監看它的 tasks/，檔案一變就通知畫面重繪
 const watchTasks = (dir) => tasks.watchTasks(dir, (changed) => send('tasks:changed', changed));
@@ -417,27 +429,31 @@ ipcMain.handle('linked:remove', (_e, dir, folder) => {
 });
 ipcMain.handle('linked:ignore', (_e, dir) => attempt(() => linked.ignoreSettings(dir)));
 
-ipcMain.handle('tasks:prompt',(_e, kind, task, sessionId) =>
-  (kind === 'end' ? tasks.endPrompt : tasks.commitPrompt)(task, sessionId));
+ipcMain.handle('tasks:prompt',(_e, kind, task, sessionId, todo) =>
+  (kind === 'end' ? tasks.endPrompt : tasks.commitPrompt)(task, sessionId, todo));
 ipcMain.handle('tasks:open', (_e, dir, name) => openInVSCode(path.join(dir, 'tasks', `${name}.md`)));
 
 // ---- Session：在專案資料夾直接執行 claude ----
-// mode：{ task } 在 Task 底下開新 session；{ resume, task? } 接續舊 session；{} 未歸類 session
+// mode：{ task } 在 Task 底下開新 session；{ resume, task?, todo? } 接續舊 session；
+// { todo } 從沒有指定 Task 的待辦開；{} 未歸類 session（記在「未歸類」Task）
+// 回傳的 task／todo 是這個 session 實際歸屬，畫面用它決定 Commit & Push／End Session 的指令
 function claudeArgs(cwd, mode) {
-  // 接續 Task 的 session 時再帶一次進度檔規則：文件說 resume 會沿用原本記錄的系統提示，
+  // mode.todo：從待辦開的 session，初始 prompt 多帶「要處理哪筆待辦」
+  const todo = mode.todo && path.basename(mode.todo) === mode.todo ? mode.todo : '';
+  // 接續時再帶一次規則：文件說 resume 會沿用原本記錄的系統提示，
   // 這裡再帶一次是為了讓規則改版前開的 session 也拿到新規則（新的是否取代舊的，待實測）
   if (mode.resume) {
     const args = ['--resume', mode.resume];
-    if (mode.task) args.push('--append-system-prompt', tasks.taskPrompt(mode.task, mode.resume));
-    return { args, sessionId: mode.resume };
+    if (mode.task) args.push('--append-system-prompt', tasks.sessionRules(mode.task, mode.resume));
+    else if (todo) args.push('--append-system-prompt', todos.sessionRules(todo));
+    return { args, sessionId: mode.resume, task: mode.task, todo: mode.task ? '' : todo };
   }
   const sessionId = randomUUID();
-  // mode.todo：從待辦開的 session，初始 prompt 多帶「要處理哪筆待辦」
-  const todo = mode.todo && path.basename(mode.todo) === mode.todo ? mode.todo : '';
   if (mode.task) {
     tasks.appendSession(cwd, mode.task, sessionId);
     return {
       sessionId,
+      task: mode.task,
       args: [
         '--session-id', sessionId,
         '--name', mode.task,
@@ -447,9 +463,28 @@ function claudeArgs(cwd, mode) {
       ],
     };
   }
-  const args = ['--session-id', sessionId, '--append-system-prompt', tasks.UNASSIGNED_PROMPT];
-  if (todo) args.push(todos.sessionPrompt(todo));
-  return { sessionId, args };
+  // 沒有指定 Task 的待辦：紀錄以待辦檔為準，Keel 在處理紀錄記下 session UUID，不寫進「未歸類」
+  if (todo) {
+    try { todos.addLog(cwd, todo, todos.sessionLog(sessionId)); } catch { /* 待辦檔不見等：照樣開 session */ }
+    return {
+      sessionId,
+      todo,
+      args: ['--session-id', sessionId, '--append-system-prompt', todos.sessionRules(todo), todos.sessionPrompt(todo)],
+    };
+  }
+  tasks.ensureUnassigned(cwd);
+  tasks.appendSession(cwd, tasks.UNASSIGNED, sessionId);
+  return {
+    sessionId,
+    task: tasks.UNASSIGNED,
+    args: ['--session-id', sessionId, '--append-system-prompt', tasks.unassignedPrompt(sessionId)],
+  };
+}
+
+// 未歸類 session 結束：沒寫紀錄的空標題刪掉（搬到其他 Task 的找不到，不動）
+function cleanupSession(meta) {
+  if (meta?.task !== tasks.UNASSIGNED) return;
+  try { tasks.removeEmptySession(meta.cwd, tasks.UNASSIGNED, meta.sessionId); } catch { /* 檔案被鎖等：留著 */ }
 }
 
 // 勾了載入 CLAUDE.md 的關聯資料夾：另外用 --add-dir 帶入，並只為這個 session 設環境變數，
@@ -468,7 +503,7 @@ function linkedClaudeMd(cwd) {
 
 ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
   const id = nextId++;
-  const { args, sessionId } = claudeArgs(cwd, mode);
+  const { args, sessionId, task, todo } = claudeArgs(cwd, mode);
   const extra = linkedClaudeMd(cwd);
   const term = pty.spawn(CLAUDE, [...extra.args, ...args], {
     name: 'xterm-256color',
@@ -478,6 +513,7 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
     env: extra.env,
   });
   sessions.set(id, term);
+  sessionMeta.set(id, { cwd, sessionId, task, todo });
   deskSize.set(id, { cols, rows });
   term.onData((data) => {
     send('pty:data', id, data);
@@ -486,10 +522,12 @@ ipcMain.handle('session:start', (_e, { cwd, cols, rows, mode = {} }) => {
   term.onExit(({ exitCode }) => {
     sessions.delete(id);
     deskSize.delete(id);
+    cleanupSession(sessionMeta.get(id));
+    sessionMeta.delete(id);
     stopRemote(id, 'session-ended');
     send('pty:exit', id, exitCode);
   });
-  return { id, sessionId };
+  return { id, sessionId, task, todo };
 });
 
 ipcMain.on('pty:input', (_e, id, data) => sessions.get(id)?.write(data));
@@ -504,6 +542,8 @@ ipcMain.handle('session:kill', (_e, id) => {
   stopRemote(id, 'session-ended');
   try { sessions.get(id)?.kill(); } catch { /* 已結束 */ }
   sessions.delete(id);
+  cleanupSession(sessionMeta.get(id));
+  sessionMeta.delete(id);
 });
 
 // ---- 遠端操作（Remote）：每個 session 一個本機伺服器 ＋ Quick Tunnel，見 src/remote.js、src/tunnel.js ----
@@ -626,6 +666,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   for (const id of remotes.keys()) stopRemote(id, 'quit');
+  for (const meta of sessionMeta.values()) cleanupSession(meta);
   for (const term of sessions.values()) {
     try { term.kill(); } catch { /* 已結束 */ }
   }

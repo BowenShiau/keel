@@ -36,18 +36,20 @@ Project Panel（專案面板）
 | 開啟專案 | Open Project | `Open Project` | 從專案面板選一個專案，進入專案畫面 | open session |
 | 新 session | New Session | `New Session` | 在某個 Task 下開新 session；Keel 自動叫 Claude 先讀該 Task 的進度檔 | create session |
 | 接續 session | Resume Session | `Resume` | 回到某個舊 session 帶著完整對話繼續（`claude --resume <id>`） | open session |
+| session 列表 | Session list | `Resume`、`Go to` | Project View 展開 Task 後的 `Sessions` 清單。時間顯示「開始時間 → 最後日期」（最後日期＝該 session 紀錄裡最後一個 `#### YYYY-MM-DD`，同一年只寫月-日；和開始同一天就不加），**依最後活動排序**（新的在上），用 `Resume` 接著用好幾天的 session 也看得出最後在哪天。沒有日期小標題的舊 session 以開始時間為準（2026-12-21） | — |
 | 專案面板 | Project Panel | — | Keel 啟動畫面，以卡片列出所有專案（Task 狀態統計、上次使用時間、各 Session 狀態的數量）。來源：手動加入的專案 ＋ `~/.claude/projects` 中開過且有 `CLAUDE.md` 的資料夾；可從清單移除（不刪資料夾）。清單存在 Keel 設定檔 `<userData>/projects.json` | — |
 | 專案畫面 | Project View | — | 打開專案後的畫面：關聯資料夾、這個專案的待辦（Todos 區塊）、Task 清單與狀態 | — |
-| 未歸類 session | Unassigned session | — | 在 Project View 直接開聊、尚未指定 Task 的 session；結束時由 Claude 建議歸到哪個 Task（或開新 Task），使用者確認 | 臨時 session |
-| 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類則先建議歸到哪個 Task，等使用者確認）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
+| 未歸類 session | Unassigned session | `New Session（未歸類）`、`+` | 從 Keel 開、尚未指定 Task 的 session。Keel 開的時候在「未歸類」Task 加上它的 session 標題，Claude 把紀錄寫在底下；`End Session` 時 Claude 建議搬到哪個 Task（或開新 Task、或留在未歸類），使用者確認後整段搬過去。從沒有指定 Task 的待辦開的 session 不算（紀錄寫在待辦檔，見「Todo」） | 臨時 session |
+| 未歸類 Task | Unassigned task | `未歸類` | 每個專案固定一個 `tasks/未歸類.md`，放未歸類 session 的紀錄；第一次開未歸類 session 時 Keel 建立。Task 清單固定在最下面、狀態固定 Active、不能刪除（沒有 `⋯` 選單），名稱是保留字不能拿來建 Task；Project Panel 的 Task 統計與待辦可選的 Task 不含它。session 關閉時，標題底下沒有任何紀錄的空標題由 Keel 自動刪除（2026-12-21） | — |
+| 結束 session | End Session | `End Session` → `Close Session` | Keel 送一段指令給 Claude：更新進度檔（未歸類 session：建議把「未歸類」裡這段紀錄搬到哪個 Task 或留著，等使用者確認後整段搬移；待辦開的 session：寫回待辦檔的處理紀錄與狀態）→ commit 並 push 所有未 commit 的變更 → 回報結果與下一步。分頁標成「結束中」，按鈕變成 `Close Session`；使用者看完回報再按一次才關閉（不自動關，避免 Claude 還在提問就被關掉） | — |
 | 開啟進度檔 | Open File | `Open File` | 在 Project View 展開 Task 後，用 VS Code 開啟該 Task 的進度檔 | — |
-| 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：Keel 送指令給 Claude，先更新進度檔（未歸類 session 略過），再 commit 所有變更並 push，不關閉 session。commit 訊息由 Claude 依內容撰寫；不是 git repo、沒有遠端或 push 失敗時停下來說明，不 force push | save、checkpoint |
+| 存檔 | Commit & Push | `Commit & Push` | session 進行中隨時存檔：Keel 送指令給 Claude，先更新進度檔（未歸類 session 更新「未歸類」裡自己的紀錄；待辦開的 session 寫回待辦檔），再 commit 所有變更並 push，不關閉 session。commit 訊息由 Claude 依內容撰寫；不是 git repo、沒有遠端或 push 失敗時停下來說明，不 force push | save、checkpoint |
 | 任務總覽 | Task index | — | `tasks/_index.md`，所有 Task 的一行摘要，由 Keel 從各 Task 檔的 frontmatter 自動產生（監看 `tasks/`，任一 Task 檔變動即更新；打開專案時也重新產生），不手動編輯。**不進 git**：Keel 自動建立 `tasks/.gitignore` 排除它 | — |
 | 終端機區 | Terminal | — | Session 畫面上方的區塊：顯示並操作 session 裡的 `claude`（xterm.js 畫面 ＋ node-pty 在背景開 PowerShell 執行 `claude`）。選單式問題（如信任資料夾）要先點這裡再用鍵盤操作 | 主控台、console |
-| 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
+| 編輯框 | Composer | `Send` | Session 畫面下方的區塊：多行輸入區（Enter 換行、Ctrl+Enter 送出），寫好後整段以「貼上」方式推進 Terminal，等 terminal 安靜 0.3 秒（Claude Code 處理完貼上，例如圖片路徑轉附件）再送 Enter，最多等 3 秒；貼上或拖入的圖片存成暫存檔，以路徑插入 | 輸入框 |
 | 分隔線 | Splitter | — | Terminal 與 Composer 之間可拖曳的線，調整兩者高度 | — |
 | 工具列 | Toolbar | — | Session 畫面最上方一列：目前專案名稱與路徑、`Commit & Push`、`End Session`（這兩個只在 session 分頁出現）、`New Session` | — |
-| 側邊欄 | Sidebar | `← Projects` | Session 畫面左側：最上方按鈕回到 Project Panel；下方列出**有 session 的專案**（Open Projects），點選切到該專案最後使用的分頁。回到 Project Panel 不會結束 session | — |
+| 側邊欄 | Sidebar | `← Projects`、`Todos`、`Review` | Session 畫面左側：最上方按鈕回到 Project Panel，接著是 `Todos`、`Review` 頁面；下方列出**有 session 的專案**（Open Projects），點選切到該專案最後使用的分頁。回到 Project Panel 不會結束 session | — |
 | Session 分頁 | Session tab | `Session N`、`+` | Terminal 上方的分頁列，列出**目前專案**的所有 session（像 terminal 分頁）；`+` 開新 session，✕ 結束並關閉 | — |
 | Keel 規則 | Keel rules | `Add to CLAUDE.md`、`Update CLAUDE.md`、`Don't Ask Again` | Keel 寫進專案 `CLAUDE.md` 的一段規則（用 `<!-- keel:start -->`／`<!-- keel:end -->` 包住），讓不透過 Keel、直接開 `claude` 時也會讀寫進度檔。專案沒有、或是舊版時，Project View 最上方出現提示列，使用者看過內容（`Preview`）按下才寫入；Keel 只改寫標記之間，其他內容不動。`Don't Ask Again` 記在 `<userData>/projects.json` 的 `noRules`。**規則版本**：開始標記帶版本號（`<!-- keel:start v2…`，沒有版本號的算 v1），`src/rules.js` 的規則內容有任何改動就把 `VERSION` +1；專案裡的規則比 Keel 新時只提示「建議更新 Keel」，不提供覆寫（避免降版） | — |
 | 版本選單 | Version menu | `Version` | 視窗最上方選單列的第一個選單（旁邊是 `Settings`），列出開發者（`Developer`）、版本號（`Version`）與版本日期（`Date`），資料來自 `package.json` 的 `author`、`version`、`versionDate`。發新版時改這三個欄位 | About |
@@ -56,6 +58,7 @@ Project Panel（專案面板）
 | 遠端操作 | Remote | `Remote`、`Stop Remote`、`Close` | 讓沒裝 App、不登入帳號的手機或電腦，用瀏覽器操作某一個 session。Keel 開本機網頁伺服器，經 Cloudflare Quick Tunnel（`cloudflared`）對外，產生連結與 QR code；另需輸入 Keel 畫面上的 6 位數 PIN（連錯 5 次鎖住）。一個連結只對應一個 session、同時只允許一台裝置；手機連著時 terminal 用手機的寬度（Keel 畫面暫時變窄），斷線或重新整理後自動接回。session 關閉、按 `Stop Remote`、Keel 關閉或超過時限（Settings 的 `Remote`，預設 12 小時）即失效。手機畫面：terminal ＋ 輸入框 ＋ `Esc`／`↑`／`↓`／`Tab`／`Del`／`Enter`，`A−`／`A+` 調字的大小。傳輸經過 Cloudflare，Cloudflare 技術上看得到內容。使用方式見 `docs/guide.md`「遠端操作」 | 遠端控制、分享 |
 | 待辦 | Todo | `Todos`、`New Todo`、`Edit`、`Attachments`、`Open File`、`Delete` | 不需要排時程的零散工作，可屬於專案、專案的 Task，或放在統一的 Todo 專案。見下方「Todo」 | 代辦 |
 | Todo 頁面 | Todo page | `Todos`、`Open`／`Done` 分頁 | 列出所有專案（含統一 Todo 專案）待辦的獨立頁面，從 Project Panel 右上角或 Sidebar 的 `Todos` 進入。見下方「Todo」 | 待辦清單 |
+| 回顧頁 | Review | `Review`、`Copy Markdown`、`Copy All Markdown`、`Folder`、`Progress File`／`Todo File`、`Resume`／`Go to` | 回顧近 30 天所有專案（Project Panel 的專案＋統一 Todo 專案）的 session 紀錄與待辦，給每週報告用。入口同 `Todos`（Project Panel 右上角、Sidebar）。從當天往回每 7 天一組（不固定週一）、新的在上；每項標來源 `Task`／`未歸類`／`Todo`，附資料夾、進度檔或待辦檔、session 的按鈕，點一項展開紀錄。session 依紀錄裡的 `#### 日期` 拆開，跨兩組的兩組都出現；待辦列處理紀錄、建立與結束。每組或整頁可複製成 Markdown。純讀檔、不花 token，程式在 `src/review.js`（2026-12-21） | 週報頁 |
 | 右側面板 | Right panel | `Todos`、`↻`、`⟩`／`⟨`、`New Todo`、`Open Todos` | 視窗最右邊的一欄，**所有畫面都顯示**（Project Panel、Session 畫面、Settings、Todo 頁面）：上半是期限提醒，下半是其他進行中的待辦（最多 30 筆）。點一筆打開 Todo 頁面並展開；可收合成細邊（顯示提醒筆數，有逾期時變黃），收合狀態記在這台電腦。Todo 頁面重讀、回到 Project Panel、回到 Keel 視窗（最多 10 秒一次）或按 `↻` 時更新。Schedule 完成後也放進來 | 側邊欄（那是左邊的 Sidebar） |
 | 期限提醒 | Reminders | `Reminders`（右側面板的區塊） | 右側面板上半部：列出逾期，以及 N 天內到期（`Settings` 的 `General`，預設 3 天）的項目。目前只有 Todo，Schedule 完成後併入。2026-12-20 由 Project Panel 上方移到右側面板 | 通知 |
 | 設定 | Settings | `Settings`（選單列）、`← Back` | Keel 的設定頁面，**統一一頁、依功能分區塊**（`General`：期限提醒天數；`Todo`：統一 Todo 專案、類型清單；`Remote`：遠端操作時限；之後加 `Schedule` 等）。從視窗最上方選單列的 `Settings`（在 `Version` 旁邊）進入，任何畫面都能開；各功能頁面可放 `Settings` 捷徑，直接捲到自己的區塊（例：Todo 頁面 → `Todo` 區塊）。改了就寫回 `<userData>/settings.json`（沒有 Save 按鈕，不合法的值顯示錯誤並還原）；各功能一律讀這個設定檔，不另存。程式在 `src/settings.js` | 偏好設定、Preferences |
@@ -291,12 +294,13 @@ updated: 2026-12-18
   - 從待辦開的 session，初始 prompt 會指出待辦檔（`todos/<名稱>.md`），請 Claude 先說明要做什麼，處理重點以 `- YYYY-MM-DD：內容` 加進「## 處理紀錄」，等回覆改 `waiting`、做完改 `done` 並填 `closed`（文字在 `src/todos.js` 的 `sessionPrompt`）。
   - `Make Task`：以待辦標題當 Task 名稱（檔名不能用的字元換成空白）、說明當目標，建立後把待辦的 `task` 指向它，再開 session；同名 Task 已存在就直接歸到它底下（都會先確認）。
   - 按鈕出現在 Project View 的 Todos 區塊與 Todo 頁面展開的待辦。
+  - 沒有指定 Task 的待辦按 `New Session`（2026-12-21）：Keel 在待辦的「## 處理紀錄」記一行 `- YYYY-MM-DD：Keel 開 session <UUID>`，紀錄以待辦檔為準、**不寫進「未歸類」Task**；`Commit & Push`／`End Session` 也是寫回待辦檔。Review 靠這行把它標成 `Todo` 並提供 `Resume`。有指定 Task 的待辦照舊開在該 Task。
 - **Project View 的 Todos 區塊**：在關聯資料夾與 Tasks 之間、可收合，列出這個專案進行中與等回覆的待辦（期限、標題、狀態、Task、session 按鈕），標題旁顯示已結束的數量。點一列到 Todo 頁面並展開；`New Todo` 到 Todo 頁面開表單、專案預設為這個專案；`Open Todos` 到 Todo 頁面。
 
 ## 已決定
 - 進度檔放在專案主資料夾的 `tasks/` 底下，檔名用中文 Task 名稱。
 - 不依賴 transcript 保存：`cleanupPeriodDays` 維持預設，重要內容一律寫進進度檔。
-- 直接在 Project View 開聊 → 未歸類 session → `End Session` 時歸類。
+- 直接在 Project View 開聊 → 未歸類 session（紀錄先寫在「未歸類」Task）→ `End Session` 時歸類。不透過 Keel 直接開的 `claude` 不處理：在 Keel 專案裡由 Keel 規則請 Claude 問要歸到哪個 Task。
 
 ## 已決定的不做
 - 臨時專案（Scratch project）：不做，當一般專案即可。

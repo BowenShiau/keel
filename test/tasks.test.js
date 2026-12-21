@@ -184,7 +184,75 @@ test('Commit & Push／End Session 指令：帶入 Task 與 session，禁止 forc
   const end = t.endPrompt('電路檢查', A);
   assert.match(end, /^【Keel：End Session】/);
   assert.ok(end.includes('下次接手時的下一步'));
-  const unassigned = t.endPrompt(undefined, B);
+  const unassigned = t.endPrompt(t.UNASSIGNED, B);
   assert.ok(unassigned.includes('尚未歸類') && unassigned.includes('先等我確認'));
-  assert.ok(unassigned.includes(`session ${B} · <一句話標題>`));
+  assert.ok(unassigned.includes(`session ${B}`) && unassigned.includes('整段') && unassigned.includes('tasks/未歸類.md'));
+  assert.ok(t.commitPrompt(t.UNASSIGNED, B).includes('tasks/未歸類.md'));
+});
+
+test('沒有指定 Task 的待辦開的 session：Commit & Push／End Session 寫回待辦檔，不寫進度檔', () => {
+  for (const p of [t.commitPrompt(undefined, A, '2026-12-20-寄樣品'), t.endPrompt(undefined, A, '2026-12-20-寄樣品')]) {
+    assert.ok(p.includes('todos/2026-12-20-寄樣品.md') && p.includes('## 處理紀錄'));
+    assert.ok(!p.includes('跳過進度檔'));
+  }
+});
+
+test('session 依最後活動排序：最後一個日期小標題，沒有就用開始時間', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  t.createTask(p.dir, '電路檢查');
+  fs.appendFileSync(p.file('電路檢查'), [
+    '',
+    `### 2026-12-10 09:00 · session ${A} · 舊的但一直接續`,
+    '#### 2026-12-10', '- 結論：A', '#### 2026-12-20', '- 結論：A2',
+    '',
+    `### 2026-12-15 10:00 · session ${B} · 中間開的`,
+    '#### 2026-12-15', '- 結論：B',
+    '',
+    '### 2026-12-18 11:00 · session cccccccc-cccc-cccc-cccc-cccccccccccc · 沒有日期小標題',
+    '- 結論：C',
+    '',
+  ].join('\n'));
+  const sessions = p.task('電路檢查').sessions;
+  assert.deepEqual(sessions.map((s) => s.title), ['舊的但一直接續', '沒有日期小標題', '中間開的']);
+  assert.equal(sessions[0].last, '2026-12-20');
+  assert.equal(sessions[1].last, '');
+});
+
+test('「未歸類」Task：保留名稱、狀態固定、不能刪除、排在最後', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  t.createTask(p.dir, '電路檢查');
+  assert.throws(() => t.createTask(p.dir, '未歸類'), /保留的名稱/);
+  t.ensureUnassigned(p.dir);
+  t.ensureUnassigned(p.dir); // 已存在就不動
+  assert.throws(() => t.setStatus(p.dir, '未歸類', 'Done'), /固定/);
+  assert.throws(() => t.deleteTask(p.dir, '未歸類'), /不能刪除/);
+  fs.writeFileSync(p.file('未歸類'), fs.readFileSync(p.file('未歸類'), 'utf8').replace('status: Active', 'status: Done').replace(/updated: .*/, 'updated: 2999-01-01'));
+  const list = t.readTasks(p.dir);
+  assert.deepEqual(list.map((x) => x.name), ['電路檢查', '未歸類']);
+  assert.equal(list[1].status, 'Active');
+  assert.equal(list[1].unassigned, true);
+  assert.match(p.index(), /未歸類/);
+});
+
+test('session 結束時刪掉沒有紀錄的空標題，有紀錄的留著', (ctx) => {
+  const p = tmpProject();
+  ctx.after(p.cleanup);
+  t.ensureUnassigned(p.dir);
+  t.appendSession(p.dir, '未歸類', A);
+  fs.appendFileSync(p.file('未歸類'), '#### 2026-12-21\n- 結論：A\n');
+  t.appendSession(p.dir, '未歸類', B);
+  const before = fs.readFileSync(p.file('未歸類'), 'utf8');
+  assert.equal(t.removeEmptySession(p.dir, '未歸類', A), false);
+  assert.equal(fs.readFileSync(p.file('未歸類'), 'utf8'), before);
+  assert.equal(t.removeEmptySession(p.dir, '未歸類', B), true);
+  assert.deepEqual(p.task('未歸類').sessions.map((s) => s.id), [A]);
+  assert.ok(!fs.readFileSync(p.file('未歸類'), 'utf8').includes(B));
+  // 空標題在中間也刪得掉，不影響後面的 session
+  t.appendSession(p.dir, '未歸類', B);
+  fs.appendFileSync(p.file('未歸類'), `\n### 2026-12-21 12:00 · session cccccccc-cccc-cccc-cccc-cccccccccccc\n- 結論：C\n`);
+  assert.equal(t.removeEmptySession(p.dir, '未歸類', B), true);
+  assert.equal(p.task('未歸類').sessions.length, 2);
+  assert.equal(t.removeEmptySession(p.dir, '未歸類', 'dddddddd-dddd-dddd-dddd-dddddddddddd'), false);
 });

@@ -15,6 +15,7 @@
     <header class="panel-header">
       <h1>Projects</h1>
       <span class="spacer"></span>
+      <button id="open-review" title="回顧近一個月所有專案的 session 紀錄與待辦">Review</button>
       <button id="open-todos" title="所有專案的待辦">Todos</button>
       <button id="refresh-projects" title="重新讀取專案清單">Refresh</button>
       <button id="add-project" class="primary">Add Project</button>
@@ -44,11 +45,25 @@
     <div id="todo-body"></div>
   </section>
 
+  <!-- Review 頁面：近一個月所有專案的 session 紀錄與待辦，每 7 天一組 -->
+  <section id="review-view" class="view hidden">
+    <header class="panel-header">
+      <button id="review-back">← Back</button>
+      <h1>Review</h1>
+      <span class="spacer"></span>
+      <span id="review-note" class="settings-note"></span>
+      <button id="review-refresh" title="重新讀取">Refresh</button>
+      <button id="review-copy" class="primary" title="複製近 30 天全部的 Markdown">Copy All Markdown</button>
+    </header>
+    <div id="review-body"></div>
+  </section>
+
   <!-- Session 畫面：左側 Sidebar ＋ Toolbar ＋ Terminal ＋ Composer -->
   <section id="session-view" class="view hidden">
     <aside id="sidebar">
       <button id="back-to-panel" class="sidebar-home">← Projects</button>
       <button id="sidebar-todos" class="sidebar-home sidebar-link">Todos</button>
+      <button id="sidebar-review" class="sidebar-home sidebar-link">Review</button>
       <div class="sidebar-title">Open Projects</div>
       <ul id="open-projects"></ul>
     </aside>

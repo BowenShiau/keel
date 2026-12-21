@@ -4,6 +4,7 @@ const input = $('input');
 const hint = $('hint');
 
 const TASKS_TAB = 'tasks'; // 每個專案固定的第一個分頁：Project View（Task 清單）
+const UNASSIGNED_TASK = '未歸類'; // 每個專案固定的「未歸類」Task，與 src/tasks.js 的 UNASSIGNED 相同
 
 const openProjects = new Map(); // 專案路徑 → project（Sidebar 順序）
 const activeTab = new Map(); // 專案路徑 → TASKS_TAB 或 session id
@@ -15,6 +16,13 @@ const sessionsOf = (projectPath) => [...sessions.values()].filter((s) => s.proje
 const currentSession = () => sessions.get(activeTab.get(activeProject));
 
 // el、button、buildTodoForm 等共用函式在 shared.js（New Todo 小視窗也用）
+
+// session 的時間：開始時間，最後紀錄在之後的日子就加上「→ 最後日期」（同一年只寫月-日）
+function sessionWhen(s) {
+  const start = s.when.slice(0, 10);
+  if (!s.last || s.last <= start) return s.when;
+  return `${s.when} → ${s.last.slice(0, 4) === start.slice(0, 4) ? s.last.slice(5) : s.last}`;
+}
 
 // session 紀錄：「#### YYYY-MM-DD」日期小標題顯示成小標，其他照原文
 function notesNodes(notes) {
@@ -39,7 +47,7 @@ function notesNodes(notes) {
 // ---------------- Project Panel ----------------
 
 // 最上層的畫面，同時只顯示一個
-const VIEWS = ['panel-view', 'session-view', 'settings-view', 'todo-view'];
+const VIEWS = ['panel-view', 'session-view', 'settings-view', 'todo-view', 'review-view'];
 const currentView = () => VIEWS.find((id) => !$(id).classList.contains('hidden'));
 function showView(id) {
   for (const v of VIEWS) $(v).classList.toggle('hidden', v !== id);
@@ -84,7 +92,8 @@ function timeAgo(ms) {
   return `${Math.round(h / 24)} 天前`;
 }
 
-function taskSummary(tasks) {
+function taskSummary(all) {
+  const tasks = all.filter((t) => !t.unassigned); // 「未歸類」不算
   if (!tasks.length) return '尚無 Task';
   const count = (s) => tasks.filter((t) => t.status === s).length;
   return ['Active', 'Paused', 'Done']
@@ -632,6 +641,106 @@ $('todo-settings').addEventListener('click', () => showSettings('todo'));
 $('todo-refresh').addEventListener('click', () => renderTodos());
 $('todo-new').addEventListener('click', () => keel.openTodoWindow(''));
 
+// ---------------- Review 頁面 ----------------
+// 近一個月所有專案的 session 紀錄與待辦，從今天往回每 7 天一組、新的在上（整理在 src/review.js，純讀檔）。
+// 每項標來源（Task／未歸類／Todo），附資料夾、進度檔或待辦檔、session 的按鈕；每組與整頁都能複製成 Markdown
+
+const REVIEW_KIND = { task: 'Task', unassigned: '未歸類', todo: 'Todo' };
+let reviewData = null;
+const reviewExpanded = new Set(); // 展開紀錄的項目 key
+const reviewKey = (w, it) => `${w.from}|${it.kind}|${it.projectDir}|${it.sessionId || it.name}`;
+
+function showReview() {
+  enterView('review-view');
+  renderReview();
+}
+
+async function renderReview() {
+  reviewData = await keel.getReview();
+  if (currentView() === 'review-view') drawReview();
+}
+
+function copyMarkdown(text, what) {
+  navigator.clipboard.writeText(text);
+  $('review-note').textContent = `已複製${what}的 Markdown`;
+  clearTimeout(copyMarkdown.t);
+  copyMarkdown.t = setTimeout(() => ($('review-note').textContent = ''), 2000);
+}
+
+// 接續 session：已經開著就切過去，否則在該專案 Resume
+function resumeFromReview(projectDir, projectName, mode) {
+  const live = [...sessions.values()].find((x) => x.sessionId === mode.resume && !x.ended);
+  const project = openProjects.get(projectDir) || { path: projectDir, name: projectName };
+  if (!live) return newSession(project, mode);
+  openProjects.set(project.path, project);
+  activeProject = project.path;
+  showSessions();
+  selectTab(live.id);
+}
+
+function drawReview() {
+  const d = reviewData;
+  const total = d.weeks.reduce((n, w) => n + w.items.length, 0);
+  const nodes = [el('div', { className: 'muted review-intro', textContent: `近 30 天（${d.from} ～ ${d.today}）共 ${total} 項。從今天往回每 7 天一組，新的在上；點一項展開紀錄。` })];
+  for (const w of d.weeks) {
+    nodes.push(el('div', { className: 'review-week' },
+      el('h2', { textContent: `${w.from} ～ ${w.to}` }),
+      el('span', { className: 'muted', textContent: `${w.items.length} 項` }),
+      el('span', { className: 'spacer' }),
+      button('Copy Markdown', () => copyMarkdown(w.markdown, `${w.from} ～ ${w.to}`), { title: '複製這一組的 Markdown（週報用）' })));
+    if (!w.items.length) nodes.push(el('div', { className: 'muted review-empty', textContent: '這段期間沒有紀錄。' }));
+    else nodes.push(el('div', { className: 'task-list' }, ...w.items.map((it) => reviewRow(w, it))));
+  }
+  $('review-body').replaceChildren(...nodes);
+}
+
+function reviewRow(w, it) {
+  const key = reviewKey(w, it);
+  const open = reviewExpanded.has(key);
+  const range = it.first === it.last ? it.first.slice(5) : `${it.first.slice(5)} → ${it.last.slice(5)}`;
+  const isTodo = it.kind === 'todo';
+  const name = isTodo ? it.title : it.title || '（還沒有標題）';
+  const where = it.kind === 'task' || (isTodo && it.task) ? `${it.projectName} / ${it.task}` : it.projectName;
+  // session：Task 的 session 直接接續；待辦接續 Keel 記下的最後一個 session
+  let sessionBtn = null;
+  if (!isTodo) {
+    const live = [...sessions.values()].some((x) => x.sessionId === it.sessionId && !x.ended);
+    sessionBtn = button(live ? 'Go to' : 'Resume', () => resumeFromReview(it.projectDir, it.projectName, { resume: it.sessionId, task: it.task }),
+      { title: `session ${it.sessionId}` });
+  } else if (it.sessions.length) {
+    const last = it.sessions[it.sessions.length - 1];
+    const live = [...sessions.values()].some((x) => x.sessionId === last && !x.ended);
+    sessionBtn = button(live ? 'Go to' : 'Resume', () => resumeFromReview(it.projectDir, it.projectName,
+      it.task ? { resume: last, task: it.task } : { resume: last, todo: it.name }), { title: `session ${last}` });
+  }
+  const head = el('div', { className: 'task-head' },
+    el('span', { className: 'task-caret', textContent: open ? '▾' : '▸' }),
+    el('span', { className: `review-kind review-kind-${it.kind}`, textContent: REVIEW_KIND[it.kind] }),
+    el('span', { className: 'review-where', textContent: where, title: it.projectDir }),
+    el('span', { className: `review-title${it.title ? '' : ' muted'}`, textContent: name, title: name }),
+    isTodo ? el('span', { className: `status todo-status-${it.status}`, textContent: TODO_STATUS[it.status] || it.status }) : null,
+    el('span', { className: 'review-range', textContent: range }),
+    button('Folder', () => keel.revealFolder(it.projectDir), { title: `在檔案總管開啟 ${it.projectDir}` }),
+    isTodo ? button('Todo File', () => keel.openTodoFile(it.projectDir, it.name), { title: `用 VS Code 開啟 todos/${it.name}.md` })
+      : button('Progress File', () => keel.openTaskFile(it.projectDir, it.task), { title: `用 VS Code 開啟 tasks/${it.task}.md` }),
+    sessionBtn);
+  head.addEventListener('click', () => {
+    if (open) reviewExpanded.delete(key);
+    else reviewExpanded.add(key);
+    drawReview();
+  });
+  if (!open) return el('div', { className: 'task' }, head);
+  const notes = it.days.map((day) => `#### ${day.date}\n${day.text}`).join('\n');
+  return el('div', { className: 'task open' }, head,
+    el('div', { className: 'task-body' }, el('div', { className: 'task-text task-notes' }, ...notesNodes(notes))));
+}
+
+$('open-review').addEventListener('click', showReview);
+$('sidebar-review').addEventListener('click', showReview);
+$('review-back').addEventListener('click', () => leaveView('review-view'));
+$('review-refresh').addEventListener('click', () => renderReview());
+$('review-copy').addEventListener('click', () => reviewData && copyMarkdown(reviewData.markdown, '近 30 天'));
+
 // ---------------- Session 狀態：Working／Needs you ----------------
 // 讀 Claude Code 設定的 terminal 標題（實測行為、文件沒寫，改版可能失效）：
 // 開頭 ✳ ＝ 需要你（回答完畢、等核准、提問、剛開）；其他符號（◐◑… 旋轉中）＝工作中；其他標題（如啟動時的 claude）不改狀態
@@ -870,15 +979,16 @@ async function renderProjectView() {
       { label: 'Delete', danger: true, onClick: () => removeTask(project, t) },
     ]), { className: 'task-more', title: '更多' });
 
-    const head = el('div', { className: 'task-head' },
+    // 「未歸類」：狀態固定 Active、不能刪除，New Session 開未歸類 session
+    const head = el('div', { className: `task-head${t.unassigned ? ' task-unassigned' : ''}` },
       el('span', { className: 'task-caret', textContent: open ? '▾' : '▸' }),
       el('span', { className: 'task-name', textContent: t.name }),
-      status,
-      el('span', { className: 'task-summary', textContent: t.summary || '（尚無摘要）' }),
+      t.unassigned ? null : status,
+      el('span', { className: 'task-summary', textContent: t.unassigned ? '還沒歸到 Task 的 session，End Session 時可搬到其他 Task' : t.summary || '（尚無摘要）' }),
       el('span', { className: 'task-updated', textContent: t.updated }),
       el('span', { className: 'task-count', textContent: `${t.sessions.length} sessions` }),
-      button('New Session', () => newSession(project, { task: t.name }), { className: 'primary' }),
-      more);
+      button('New Session', () => newSession(project, t.unassigned ? {} : { task: t.name }), { className: 'primary' }),
+      t.unassigned ? null : more);
     head.addEventListener('click', toggle);
     if (!open) return el('div', { className: 'task' }, head);
 
@@ -910,7 +1020,7 @@ async function renderProjectView() {
       const li = el('li', {},
         el('div', { className: 'task-session' },
           el('span', { className: 'task-caret', textContent: s.notes ? (notesOpen ? '▾' : '▸') : '·' }),
-          el('span', { className: 'task-session-when', textContent: s.when }),
+          el('span', { className: 'task-session-when', textContent: sessionWhen(s), title: s.last ? `開始 ${s.when}，最後紀錄 ${s.last}` : `開始 ${s.when}` }),
           el('span', { className: `task-session-title${s.title ? '' : ' muted'}`, textContent: s.title || '（還沒有標題）', title: `session ${s.id}` }),
           live ? button('Go to', () => selectTab(live.id))
             : button('Resume', () => newSession(project, { resume: s.id, task: t.name }))),
@@ -939,9 +1049,10 @@ async function renderProjectView() {
           : el('div', { className: 'task-text muted', textContent: '還沒有 session。按 New Session 開始。' })));
   };
 
-  // Active／Paused 在上；Done 收在最下面可收合的區塊
-  const working = tasks.filter((t) => t.status !== 'Done');
-  const done = tasks.filter((t) => t.status === 'Done');
+  // Active／Paused 在上；Done 收在可收合的區塊；「未歸類」固定在最下面
+  const working = tasks.filter((t) => t.status !== 'Done' && !t.unassigned);
+  const done = tasks.filter((t) => t.status === 'Done' && !t.unassigned);
+  const unassigned = tasks.filter((t) => t.unassigned);
   const showDone = doneOpen.has(project.path);
   const doneHead = el('div', { className: 'done-head', textContent: `${showDone ? '▾' : '▸'} Done（${done.length}）` });
   doneHead.addEventListener('click', () => {
@@ -952,7 +1063,7 @@ async function renderProjectView() {
 
   view.replaceChildren(...[
     linkedSection(project, links, rerender),
-    projectTodoSection(project, projectTodos, tasks.map((t) => t.name), rerender),
+    projectTodoSection(project, projectTodos, tasks.filter((t) => !t.unassigned).map((t) => t.name), rerender),
     el('div', { className: 'pv-header' },
       el('h2', { textContent: 'Tasks' }),
       el('span', { className: 'spacer' }),
@@ -963,7 +1074,8 @@ async function renderProjectView() {
     tasks.length ? el('div', { className: 'task-list' },
       ...working.map(taskRow),
       done.length ? doneHead : null,
-      ...(showDone ? done.map(taskRow) : []))
+      ...(showDone ? done.map(taskRow) : []),
+      ...unassigned.map(taskRow))
       : creating ? null : el('div', { className: 'empty', textContent: '這個專案還沒有 Task。按 New Task 建立第一個。' }),
   ].filter(Boolean));
 }
@@ -1327,15 +1439,16 @@ async function newSession(project, mode = {}) {
   $('terminals').append(box);
   term.open(box);
   try { fit.fit(); } catch { /* 尚未顯示 */ }
-  const { id, sessionId } = await keel.startSession(project.path, term.cols, term.rows, mode);
-  let label = mode.task;
+  // task／todo：主程序決定的歸屬（未歸類 session 的 task 是「未歸類」；沒有指定 Task 的待辦帶 todo）
+  const { id, sessionId, task, todo } = await keel.startSession(project.path, term.cols, term.rows, mode);
+  let label = task === UNASSIGNED_TASK ? '' : task;
   if (!label) {
     const no = (sessionCounter.get(project.path) || 0) + 1;
     sessionCounter.set(project.path, no);
     label = `Session ${no}`;
   }
-  // 剛啟動到 Claude 設好標題之前算工作中
-  const s = { id, sessionId, label, task: mode.task, project, term, fit, el: box, startedAt: new Date(), ended: false, status: 'working' };
+  // 剛啟動到 Claude 設好標題之前算工作中；lastOutput：Composer 送出時判斷 terminal 是否安靜下來
+  const s = { id, sessionId, label, task, todo, project, term, fit, el: box, startedAt: new Date(), ended: false, status: 'working', lastOutput: 0 };
   sessions.set(id, s);
   term.onData((d) => keel.input(id, d));
   term.onTitleChange((title) => setSessionStatus(s, statusFromTitle(title, s.status)));
@@ -1368,7 +1481,12 @@ function closeSession(id) {
   selectTab(next ? next.id : TASKS_TAB);
 }
 
-keel.onData((id, d) => sessions.get(id)?.term.write(d));
+keel.onData((id, d) => {
+  const s = sessions.get(id);
+  if (!s) return;
+  s.lastOutput = Date.now();
+  s.term.write(d);
+});
 keel.onExit((id, code) => {
   const s = sessions.get(id);
   if (!s) return;
@@ -1409,7 +1527,7 @@ function renderSessionActions() {
 $('commit-push').addEventListener('click', async () => {
   const s = currentSession();
   if (!s || s.ended) return;
-  sendToSession(s, await keel.taskPrompt('commit', s.task, s.sessionId));
+  sendToSession(s, await keel.taskPrompt('commit', s.task, s.sessionId, s.todo));
   flash('已請 Claude 更新進度檔並 commit + push');
 });
 
@@ -1418,7 +1536,7 @@ $('end-session').addEventListener('click', async () => {
   if (!s) return;
   if (s.ended || s.ending) return closeSession(s.id);
   s.ending = true;
-  sendToSession(s, await keel.taskPrompt('end', s.task, s.sessionId));
+  sendToSession(s, await keel.taskPrompt('end', s.task, s.sessionId, s.todo));
   flash('已請 Claude 收尾；完成後按 Close Session 關閉');
   renderTabs();
   renderSessionActions();
@@ -1544,13 +1662,25 @@ keel.onRemoteSnapshot((id) => new Promise((resolve) => {
 // Composer → 目前的 session
 // claude 有開 bracketed paste 時，整段包起來當成貼上（換行不會被當成送出）；
 // 否則直接送出，換行字元 \n 等同 Ctrl+J（Claude Code 的換行鍵）。最後補一個 Enter 送出。
+// Enter 要等 Claude Code 處理完貼上（例如把圖片路徑轉成附件）才送，太早會被吃掉、停在輸入框：
+// 貼上後 terminal 連續 PASTE_QUIET ms 沒有輸出才送；一直有輸出（例如 Claude 正在工作）最多等 PASTE_MAX ms
+const PASTE_QUIET = 300;
+const PASTE_MAX = 3000;
 function sendToSession(s, text) {
   if (s.term.modes.bracketedPasteMode) {
     keel.input(s.id, '\x1b[200~' + text.replace(/\n/g, '\r') + '\x1b[201~');
   } else {
     keel.input(s.id, text);
   }
-  setTimeout(() => keel.input(s.id, '\r'), 80);
+  const start = Date.now();
+  s.lastOutput = start; // 從貼上這一刻起算安靜時間
+  const tick = () => {
+    if (s.ended) return;
+    const now = Date.now();
+    if (now - s.lastOutput >= PASTE_QUIET || now - start >= PASTE_MAX) keel.input(s.id, '\r');
+    else setTimeout(tick, 50);
+  };
+  setTimeout(tick, PASTE_QUIET);
 }
 
 function send() {

@@ -334,9 +334,23 @@ function sessionPrompt(name) {
   ].join('');
 }
 
+// 沒有指定 Task 的待辦開 session 時，Keel 在處理紀錄記一行 session UUID（Review 靠它標 [Todo]、Resume）
+const SESSION_LOG = /^Keel 開 session ([0-9a-f-]{36})/;
+const sessionLog = (sessionId) => `Keel 開 session ${sessionId}`;
+const logSessions = (todo) => todo.log.map((l) => l.text.match(SESSION_LOG)?.[1]).filter(Boolean);
+
+// 沒有指定 Task 的待辦開的 session：系統提示，紀錄以待辦檔為準
+function sessionRules(name) {
+  return [
+    `這是 Keel 中為了處理待辦 todos/${name}.md 開的 session（這筆待辦沒有指定 Task）。`,
+    '紀錄以待辦檔為準：處理重點以「- YYYY-MM-DD：內容」加在該檔「## 處理紀錄」最後，狀態寫在它的 frontmatter；不要寫進 tasks/ 的進度檔（包括 tasks/未歸類.md）。',
+    '若使用者問到先前的工作，先讀 tasks/_index.md 與相關的 tasks/<Task>.md 再回答。',
+  ].join('\n');
+}
+
 module.exports = {
   STATUSES, EFFORTS, DUE_KINDS, GROUPS,
   todosDir, parseTodo, readTodos, readAllTodos, createTodo, updateTodo, addLog, deleteTodo,
-  groupByDue, summarize, reminders, doneTodos, sessionPrompt,
+  groupByDue, summarize, reminders, doneTodos, sessionPrompt, sessionRules, SESSION_LOG, sessionLog, logSessions,
   parseSchema, parsePrompt, normalizeParsed, tagSchema, tagPrompt, normalizeTags, mergeTags,
 };
