@@ -6,6 +6,19 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+### 新增
+- **Review 頁面**：Project Panel 右上角或 Sidebar 的 `Review`，回顧近一個月所有專案的 session 紀錄與待辦，方便寫週報。從今天往回每 7 天一組、新的在上；每項標出來源（`Task`、`未歸類`、`Todo`），點一下展開紀錄，旁邊有 `Folder`、`Progress File`／`Todo File`、`Resume`。每組可 `Copy Markdown`，右上角 `Copy All Markdown` 複製整個月。只讀檔案，不花 Claude 的額度。
+- **「未歸類」Task**：每個專案的 Task 清單最下面固定一個「未歸類」。從 Keel 開的未歸類 session，紀錄會寫在這裡，不會因為沒按 `End Session` 就什麼都沒留下；`End Session` 時 Claude 會建議把這段紀錄搬到哪個 Task（或開新 Task、留在未歸類），你確認後整段搬過去。沒寫任何紀錄的 session，關閉時自動清掉。「未歸類」狀態固定 Active、不能刪除。
+
+### 變更
+- **session 列表顯示最後日期**：Project View 展開 Task 後，每個 session 顯示「開始時間 → 最後日期」（例如 `2026-12-18 15:57 → 12-20`），並依最後活動排序，接著用好幾天的 session 會排在上面。
+- **從待辦開的 session 記在待辦裡**：沒有指定 Task 的待辦按 `New Session` 時，Keel 會在處理紀錄記一行 session，`Commit & Push`／`End Session` 也寫回待辦檔；Review 頁面可以從待辦直接 `Resume` 那個 session。
+
+### 修正
+- Composer 按 Ctrl+Enter 有時文字進了 Claude 的輸入框卻沒送出（訊息裡有圖片路徑時較常見）。現在會等 Claude Code 處理完貼上再按 Enter。
+
 ## [0.3.0] - 2026-12-20
 
 ### 新增
@@ -72,7 +85,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 移除
 - `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
 
-[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/BowenShiau/keel/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/BowenShiau/keel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/BowenShiau/keel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/BowenShiau/keel/tree/v0.1.0
