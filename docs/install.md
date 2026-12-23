@@ -28,6 +28,8 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1
 ```
 
+整行都要複製，**包括開頭的 `&`**（它是 PowerShell 的「執行」符號，不是提示符號；少了它只會印出腳本內容、不會安裝）。用程式碼框右上角的複製按鈕最保險。
+
 想裝其他版本，見下面的「[安裝指定版本](#安裝指定版本)」。
 
 腳本會：
