@@ -22,7 +22,8 @@ Keel 是一個開源的桌面 IDE，目標、決策紀錄與待釐清問題見 `
 - 使用者決定發版時，依序：
   1. `package.json` 的 `version`、`versionDate` 改成新版本與日期（`Version` 選單讀這兩個欄位）
   2. `CHANGELOG.md`：`[Unreleased]` 改成 `[<版本>] - <日期>`，開一個新的空 `[Unreleased]`，更新檔尾的比較連結
-  3. commit → 打 annotated tag `v<版本>`（`git tag -a v<版本> -m "Keel <版本>"`）→ push commit 與 tag
+  3. 安裝相關：`scripts/install.ps1` 的 `$Ref` 預設值改成 `v<版本>`；`docs/install.md` 的安裝指令、「安裝指定版本」的版本表、`README.md` 的安裝指令改成新版本
+  4. commit → 打 annotated tag `v<版本>`（`git tag -a v<版本> -m "Keel <版本>"`）→ push commit 與 tag
 - GitHub Release 等有安裝檔可下載時再建立，可從既有 tag 補建。
 
 ## 安裝紀錄

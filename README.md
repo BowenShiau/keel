@@ -8,10 +8,10 @@
 **試用（不需要 Git 或 GitHub 帳號）**：先裝 Node.js 與 Claude Code，再在 PowerShell 執行
 
 ```powershell
-irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1
 ```
 
-詳見 [`docs/install.md`](docs/install.md)。
+最後的 `-Ref v0.3.1` 是要裝的版本（目前最新是 0.3.1），換成其他版本號就能裝舊版。詳見 [`docs/install.md`](docs/install.md)。
 
 **開發**：安裝需求與步驟見 [`docs/setup.md`](docs/setup.md)。裝好後在本資料夾執行 `npm start`。
 
@@ -127,6 +127,7 @@ irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1
 - 2026-12-20：**遠端操作的實作細節**（使用者決定）：(1) 手機照電腦的 terminal 欄數縮小顯示（可捲動、放大），不因手機改變 pty 大小，電腦畫面不受影響；考慮過遠端連著時改成手機寬度（電腦畫面會亂）。(2) 手機中途連入時，從 Keel 畫面上的 xterm 用 `@xterm/addon-serialize` 取目前畫面快照送給手機；考慮過主程序重播最近的原始輸出（不用套件，但從中間切開可能亂掉）。(3) `Remote` 按鈕放在上方 toolbar（`Commit & Push` 旁，只在 session 分頁出現）；考慮過放在每個分頁標籤上（分頁變擠）。(4) 連線紀錄（時間、IP、PIN 失敗次數）只顯示在 Remote 視窗，Keel 關閉即消失，不留檔；考慮過寫進 userData 的記錄檔。
 - 2026-12-20：**遠端操作改成「手機連上就用手機的寬度」**（使用者決定，推翻同日「手機照電腦欄數縮小顯示」）。理由：使用者用真手機測試，縮小後字太小；用兩指放大整頁又會把輸入框推出畫面。同一個 session 只有一種寬度，所以手機連著時 pty 改成手機算出的欄數與行數，Keel 畫面暫時變窄，手機離開（斷線、停止）就恢復。手機網頁關掉兩指放大與下拉重新整理，`A−`／`A+` 改字的大小（欄數跟著變）；重新整理後用通過 PIN 時拿到的 key 自動接回（存在該分頁的 sessionStorage）；連結加 `?openExternalBrowser=1`，從 LINE 點開時改用手機預設瀏覽器（LINE 內建瀏覽器的等寬字型讓排版跑掉）。考慮過：維持縮小只用 `A+`（一行要左右捲）、手機上加切換開關（多一步）。另一個方向是像 Claude Code 的 Remote Control 那樣，手機用自己的聊天介面重新排版對話內容，列為待釐清問題，之後再做。
 - 2026-12-21：**V0.3 修正五項**（使用者決定，細節見 Task「V0.3 修正」與 `docs/glossary.md`）：(1) Project View 的 session 列表顯示「開始時間 → 最後日期」（取該 session 最後一個 `#### 日期`），依最後活動排序；(2) Composer 送出時等 terminal 安靜 0.3 秒再送 Enter、最多等 3 秒（原本固定 80 ms，Claude Code 處理圖片路徑較久時 Enter 會被吃掉）；考慮過：加長固定延遲（每次都慢、仍可能不夠）；(3) 新增 `Review` 頁面：近 30 天、從當天往回每 7 天一組、標來源（Task／未歸類／Todo）、附資料夾／檔案／session 按鈕、可複製 Markdown，純讀檔不花 token；考慮過：放進 Todo 頁面的分頁、固定以週一分組（使用者選從當天往回）；(4) 每個專案固定一個「未歸類」Task（`tasks/未歸類.md`），未歸類 session 的紀錄先寫在這裡，`End Session` 時整段搬到其他 Task 或留著，沒紀錄的空標題關閉時自動刪除；考慮過：維持結束時才寫進度檔（session 沒走 `End Session` 就沒有紀錄）；(5) 從沒有指定 Task 的待辦開 session 時，Keel 在待辦處理紀錄記 session UUID，紀錄以待辦檔為準、不寫進「未歸類」。不處理：不透過 Keel 直接開的 `claude`。
+- 2026-12-24：**安裝指定版本改用 `-Ref`**（使用者要求要有教人安裝特定版本的文件）：安裝指令改為 `& ([scriptblock]::Create((irm …/main/scripts/install.ps1))) -Ref v<版本>`，`docs/install.md` 新增「安裝指定版本」與可裝版本表（0.2.0 以後）。原因：原本「把網址裡的版本號換掉」靠的是各 tag 裡腳本的預設版本，但 0.3.0、0.3.1 發版時沒改（仍是 `v0.2.0`），照做會裝成 0.2.0；`-Ref` 由腳本下載那個 tag 的原始碼，不論用哪份腳本都正確。發版步驟加上「更新 `install.ps1` 預設版本與安裝文件」。考慮過：移動 `v0.3.1` tag（改寫已發布版本，不做）；另發 0.3.2（只為修安裝網址，沒有必要）。實測：用此指令從 GitHub 裝 0.3.1 與 0.2.0 到暫存資料夾都成功，node-pty 可開程式。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

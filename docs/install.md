@@ -2,7 +2,7 @@
 
 Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳本會幫你下載、安裝並建立捷徑，**不需要 Git，也不需要 GitHub 帳號**。
 
-> 只在 Windows 11 驗證過。這份說明以 `main` 上的版本為準；安裝指令固定安裝目前的發行版本（0.2.0）。
+> 只在 Windows 11 驗證過。這份說明以 `main` 上的版本為準。目前最新版本是 **0.3.1**；每個版本改了什麼見 [CHANGELOG](../CHANGELOG.md)。
 
 ## 1. 先準備
 
@@ -20,22 +20,26 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 
 ## 2. 安裝
 
-開 PowerShell，貼上：
+開 PowerShell，貼上（最後的 `-Ref v0.3.1` 就是要裝的版本）：
 
 ```powershell
-irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1
 ```
+
+想裝其他版本，見下面的「[安裝指定版本](#安裝指定版本)」。
 
 腳本會：
 1. 檢查 Node.js、Claude Code、VS Code。
-2. 從 GitHub 下載 Keel 0.2.0 的原始碼壓縮檔，解壓到 `%LOCALAPPDATA%\Programs\Keel`。
+2. 從 GitHub 下載你指定版本的原始碼壓縮檔，解壓到 `%LOCALAPPDATA%\Programs\Keel`。
 3. 安裝 npm 套件、下載 Electron（幾分鐘）。
 4. 在桌面與開始功能表建立 `Keel` 捷徑。
 
-想裝到別的地方，或不要建捷徑：先下載 [`install.ps1`](https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1)，再執行
+最後出現綠色的 `Keel 0.3.1 is installed.`（版本號是你指定的版本）就是裝好了。中間出現 `npm warn` 開頭的警告（例如 `node-pty` 的 `allowScripts`）不影響安裝。
+
+想裝到別的地方，或不要建捷徑：在指令後面加上 `-InstallDir` 或 `-NoShortcut`，例如
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\Apps\Keel -NoShortcut
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1 -InstallDir D:\Apps\Keel -NoShortcut
 ```
 
 ## 3. 開始用
@@ -58,29 +62,48 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\Apps\Keel -N
 | `End Session` | Claude 照樣整理進度檔；到 commit／push 那步會停下來說明「不是 git repo」或「沒有遠端」 |
 | `Commit & Push` | 專案沒用 git 時沒有作用 |
 
-## 更新
+## 安裝指定版本
 
-用新版本號重新執行安裝指令即可（例如把網址裡的 `v0.2.0` 換成新版）。安裝前先關掉 Keel。你的資料不會被動到：專案清單存在 `%APPDATA%\keel`，Task 進度檔在你自己的專案資料夾裡。
+安裝指令最後的 `-Ref v<版本>` 決定裝哪一版。把它換成你要的版本即可，其他部分不用改：
 
-## 安裝指定版本（不想更新，或退回舊版）
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v<版本>
+```
 
-Keel 沒有自動更新，裝好的版本會一直維持原樣，除非你重新執行安裝指令。
+可以安裝的版本：
 
-- **停在目前的版本**：什麼都不用做。
-- **在新電腦裝某個版本**：把安裝網址裡的版本換成你要的，例如 0.2.0：
-  ```powershell
-  irm https://raw.githubusercontent.com/BowenShiau/keel/v0.2.0/scripts/install.ps1 | iex
-  ```
-  網址裡有版本號的指令會一直安裝那個版本，以後發新版也不會變。這份說明上方的指令會隨新版更新，想固定版本就自己保留這一行。
-- **退回舊版**：先關掉 Keel，用上面的方式執行舊版的網址；或下載任一版的 `install.ps1` 後指定版本：
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File install.ps1 -Ref v0.2.0
-  ```
-- 有哪些版本：見 [CHANGELOG](../CHANGELOG.md)。
+| 版本 | `-Ref` 寫 | 說明 |
+|---|---|---|
+| 0.3.1（最新） | `-Ref v0.3.1` | Review 頁、未歸類 Task、session 最後日期、Composer 送出修正 |
+| 0.3.0 | `-Ref v0.3.0` | Settings、Todo 頁面、右側面板與期限提醒、遠端操作 `Remote` |
+| 0.2.0 | `-Ref v0.2.0` | 第一個給試用者的版本：關聯資料夾、Session 狀態 |
+
+- 0.1.0 早於安裝腳本，不提供安裝。
+- 每個版本的完整內容見 [CHANGELOG](../CHANGELOG.md)；版本清單也可在 GitHub 的 [Tags](https://github.com/BowenShiau/keel/tags) 頁看到。
+- 不加 `-Ref` 時，裝的是腳本裡寫的預設版本（最新版）。要固定某一版，請一定要加 `-Ref`。
+
+### 情境
+
+- **在新電腦裝某個版本**：直接用上面的指令，`-Ref` 寫那個版本。
+- **更新到新版**：先關掉 Keel，`-Ref` 寫新版本再執行一次。Keel 會整個換成新版本的檔案。
+- **退回舊版**：先關掉 Keel，`-Ref` 寫舊版本再執行一次。
+- **停在目前的版本**：什麼都不用做。Keel 沒有自動更新，裝好的版本會一直維持原樣，除非你重新執行安裝指令。
+- **確認目前裝的是哪一版**：Keel 選單的 `Version`。
+
+你的資料不會因為換版本被動到：專案清單與設定存在 `%APPDATA%\keel`，Task 進度檔與待辦在你自己的專案資料夾裡。
+
+### 沒辦法直接執行網路上的腳本時
+
+先下載 [`install.ps1`](https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1)（另存新檔），在存放的資料夾開 PowerShell 執行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Ref v0.3.1
+```
 
 注意：
 - **Claude Code 會自己更新**，不跟著 Keel 的版本。Keel 有些功能依賴 Claude Code 目前的行為（例如 Session 狀態是讀 terminal 標題判斷的），停在舊版 Keel 時，Claude Code 改版可能讓這類功能失效，要更新 Keel 才會修好。
-- **退回舊版前**：新版若改過進度檔或設定檔格式，會寫在 CHANGELOG；退版前先看一下。
+- **退回舊版前**：新版若改過進度檔或設定檔格式，會寫在 CHANGELOG；退版前先看一下。0.2.0 不認得新版 Keel 寫的規則版本號，退回 0.2.0 時不要按 `Update CLAUDE.md`。
+- **舊的安裝網址**：以前文件寫的「把網址裡的 `v0.2.0` 換成新版本」只對 0.2.0 有效，0.3.0、0.3.1 那樣做會裝成 0.2.0。請改用上面加 `-Ref` 的指令。
 
 ## 移除
 
