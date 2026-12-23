@@ -15,7 +15,7 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 
 裝完後：
 1. 關掉 PowerShell，**開一個新的 PowerShell 視窗**（才找得到剛裝的 `node`、`claude`）。
-2. 執行 `claude`，照畫面登入（需要 Claude 的訂閱或 API 帳號）。
+2. 執行 `claude`，照畫面登入。需要 Claude 的 Pro、Max、Ultra、Team、Enterprise 方案或 Console（API）帳號；**免費（Free）方案不能用 Claude Code**，所以也不能用 Keel 開 session（見官方說明 [Claude Code setup](https://code.claude.com/docs/en/setup)）。下載、安裝 Keel 本身不需要任何帳號。
 3. 登入完輸入 `/exit` 離開。
 
 > 為什麼要先登入：Keel 的每個 session 都是 Keel 自己啟動 `claude`，沒登入過的話 session 會卡在登入畫面。這裡先登入一次，登入資訊會存在這台電腦，之後從 Keel 開 session 就不用再登入。登入完就不需要這個 `claude` 了，離開後在同一個視窗接著做下面的安裝。
