@@ -124,6 +124,12 @@ button.path:hover { color: var(--text); }
   margin: 8px;
   text-align: left;
 }
+#sidebar.collapsed { display: none; }
+.sidebar-top { display: flex; align-items: center; }
+.sidebar-top .sidebar-home { flex: 1; margin-right: 4px; }
+.sidebar-top .sidebar-toggle { margin-right: 8px; }
+.sidebar-toggle { padding: 0 6px; background: transparent; border-color: transparent; color: var(--muted); }
+.sidebar-toggle:hover { color: var(--text); background: #45494e; }
 
 .sidebar-title {
   padding: 8px 12px 4px;

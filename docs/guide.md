@@ -89,7 +89,7 @@ npm start
 
 ```
 ┌──────────────┬──────────────────────────────────────────────────────────┐
-│ ← Projects   │ 專案名稱  路徑 [Remote] [Commit & Push] [End Session] [New Session] │ ← Toolbar
+│ ← Projects « │ 專案名稱  路徑 [Remote] [Commit & Push] [End Session] [New Session] │ ← Toolbar
 │              ├──────────────────────────────────────────────────────────┤
 │ OPEN PROJECTS│ Tasks │ 電路檢查 ✕ │ Session 1 ✕ │ +                         │ ← Session 分頁
 │ ▌main-pcb  2 ├──────────────────────────────────────────────────────────┤
@@ -103,7 +103,7 @@ npm start
 
 | 元素 | 說明 |
 |---|---|
-| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**）；`Todos` 打開 Todo 頁面；`Review` 打開 Review 頁面；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
+| **Sidebar** | `← Projects` 回到 Project Panel（**不會結束 session**），右邊的 `«` 把 Sidebar 整個收起來，讓 terminal 變寬，收起後按 Toolbar 最左邊的 `»` 展開（關掉 Keel 再開會維持上次的狀態；收起時看不到各專案的 Needs you 數）；`Todos` 打開 Todo 頁面；`Review` 打開 Review 頁面；下方列出開啟中的專案，名稱右邊是藍色 Working 數、黃色 Needs you 數，滑過出現 ✕ 可關閉整個專案（會先確認） |
 | **Toolbar** | 專案名稱；點路徑在檔案總管開啟；`Remote`、`Commit & Push`、`End Session` 只在 session 分頁出現（`Remote` 見[遠端操作](#遠端操作remote)）；`New Session` 開一個未歸類 session |
 | **Session 分頁** | `Tasks` 固定在最前面（Project View）；session 分頁以 Task 名稱或 `Session N` 命名，前面的圓點是狀態（藍色閃爍＝Working、黃色＝Needs you、空心＝Ended），滑過看狀態、開始時間與 UUID；`+` 開未歸類 session；✕ 結束並關閉。已結束的 session 標籤變斜體，結束流程中的標「（結束中）」；遠端操作開著時有 `Remote` 標籤 |
 | **Terminal** | xterm.js 畫面。選單式問題（例如信任資料夾）要先點這裡再用鍵盤操作；選取文字後 Ctrl+C 複製，沒選取時 Ctrl+C 照常送給 `claude` |

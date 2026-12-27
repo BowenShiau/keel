@@ -61,7 +61,10 @@
   <!-- Session 畫面：左側 Sidebar ＋ Toolbar ＋ Terminal ＋ Composer -->
   <section id="session-view" class="view hidden">
     <aside id="sidebar">
-      <button id="back-to-panel" class="sidebar-home">← Projects</button>
+      <div class="sidebar-top">
+        <button id="back-to-panel" class="sidebar-home">← Projects</button>
+        <button id="sidebar-collapse" class="sidebar-toggle" title="收合側邊欄">«</button>
+      </div>
       <button id="sidebar-todos" class="sidebar-home sidebar-link">Todos</button>
       <button id="sidebar-review" class="sidebar-home sidebar-link">Review</button>
       <div class="sidebar-title">Open Projects</div>
@@ -70,6 +73,7 @@
 
     <div id="workspace">
       <header class="toolbar">
+        <button id="sidebar-expand" class="sidebar-toggle hidden" title="展開側邊欄">»</button>
         <span id="project-name" class="project-name"></span>
         <button id="project-path" class="path" title="在檔案總管開啟"></button>
         <span class="spacer"></span>

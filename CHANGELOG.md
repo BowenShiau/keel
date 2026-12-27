@@ -6,6 +6,9 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### 新增
+- **Sidebar 可收合**：Session 畫面左上 `← Projects` 右邊的 `«` 把 Sidebar 整個收起來，terminal 變寬；收起後按 Toolbar 最左邊的 `»` 展開。關掉 Keel 再開會維持上次的收合／展開。
+
 ## [0.3.1] - 2026-12-21
 
 ### 新增

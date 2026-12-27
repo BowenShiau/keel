@@ -788,6 +788,18 @@ $('add-project').addEventListener('click', async () => {
 $('refresh-projects').addEventListener('click', renderProjects);
 $('back-to-panel').addEventListener('click', showPanel);
 
+// Sidebar 收合：完全隱藏，toolbar 左邊留 » 展開（狀態存在 localStorage，讀不到就預設展開）。
+// terminal 寬度改變時由 #terminals 的 ResizeObserver 重新 fit
+const SIDEBAR_KEY = 'keel.sidebarCollapsed';
+function setSidebarCollapsed(collapsed) {
+  $('sidebar').classList.toggle('collapsed', collapsed);
+  $('sidebar-expand').classList.toggle('hidden', !collapsed);
+  try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch { /* 只影響下次開啟 */ }
+}
+try { if (localStorage.getItem(SIDEBAR_KEY) === '1') setSidebarCollapsed(true); } catch { /* 預設展開 */ }
+$('sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(true));
+$('sidebar-expand').addEventListener('click', () => setSidebarCollapsed(false));
+
 // ---------------- 專案與分頁 ----------------
 
 function openProject(project) {
