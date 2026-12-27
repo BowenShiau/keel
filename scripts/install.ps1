@@ -6,9 +6,9 @@
 # system code page, so non-ASCII text would be garbled. See docs/install.md (Chinese).
 #
 # Usage (PowerShell):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.2
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.3
 # or, after downloading this file:
-#   powershell -ExecutionPolicy Bypass -File install.ps1 [-Ref v0.3.2] [-InstallDir <path>] [-NoShortcut]
+#   powershell -ExecutionPolicy Bypass -File install.ps1 [-Ref v0.3.3] [-InstallDir <path>] [-NoShortcut]
 # -Ref picks the version to install (any tag from v0.2.0 on), whichever copy of this script you run.
 # Its default is the latest release; update it on every release (see CLAUDE.md).
 #
@@ -16,7 +16,7 @@
 # %APPDATA%\keel, and Task files live in your own project folders.
 
 param(
-  [string]$Ref = 'v0.3.2',
+  [string]$Ref = 'v0.3.3',
   [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Keel'),
   [switch]$NoShortcut
 )

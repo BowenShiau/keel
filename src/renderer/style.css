@@ -124,7 +124,10 @@ button.path:hover { color: var(--text); }
   margin: 8px;
   text-align: left;
 }
-#sidebar.collapsed { display: none; }
+#sidebar.collapsed { width: 30px; }
+#sidebar.collapsed > :not(.sidebar-strip) { display: none; }
+#sidebar:not(.collapsed) > .sidebar-strip { display: none; }
+.sidebar-strip { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 6px; }
 .sidebar-top { display: flex; align-items: center; }
 .sidebar-top .sidebar-home { flex: 1; margin-right: 4px; }
 .sidebar-top .sidebar-toggle { margin-right: 8px; }

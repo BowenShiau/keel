@@ -63,17 +63,22 @@
     <aside id="sidebar">
       <div class="sidebar-top">
         <button id="back-to-panel" class="sidebar-home">← Projects</button>
-        <button id="sidebar-collapse" class="sidebar-toggle" title="收合側邊欄">«</button>
+        <button id="sidebar-collapse" class="sidebar-toggle" title="收合側邊欄">⟨</button>
       </div>
       <button id="sidebar-todos" class="sidebar-home sidebar-link">Todos</button>
       <button id="sidebar-review" class="sidebar-home sidebar-link">Review</button>
       <div class="sidebar-title">Open Projects</div>
       <ul id="open-projects"></ul>
+      <!-- 收合時只顯示這條：展開鍵、Needs you 合計、直排標題（比照右側面板） -->
+      <div class="sidebar-strip">
+        <button id="sidebar-expand" class="sidebar-toggle" title="展開側邊欄">⟩</button>
+        <div id="sidebar-needs" class="rp-badge warn hidden"></div>
+        <div class="rp-vertical">Projects</div>
+      </div>
     </aside>
 
     <div id="workspace">
       <header class="toolbar">
-        <button id="sidebar-expand" class="sidebar-toggle hidden" title="展開側邊欄">»</button>
         <span id="project-name" class="project-name"></span>
         <button id="project-path" class="path" title="在檔案總管開啟"></button>
         <span class="spacer"></span>

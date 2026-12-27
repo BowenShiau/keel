@@ -8,10 +8,10 @@
 **試用（不需要 Git 或 GitHub 帳號）**：先裝 Node.js 與 Claude Code，再在 PowerShell 執行
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.2
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.3
 ```
 
-最後的 `-Ref v0.3.2` 是要裝的版本（目前最新是 0.3.2），換成其他版本號就能裝舊版。詳見 [`docs/install.md`](docs/install.md)。
+最後的 `-Ref v0.3.3` 是要裝的版本（目前最新是 0.3.3），換成其他版本號就能裝舊版。詳見 [`docs/install.md`](docs/install.md)。
 
 **開發**：安裝需求與步驟見 [`docs/setup.md`](docs/setup.md)。裝好後在本資料夾執行 `npm start`。
 
@@ -129,6 +129,7 @@
 - 2026-12-21：**V0.3 修正五項**（使用者決定，細節見 Task「V0.3 修正」與 `docs/glossary.md`）：(1) Project View 的 session 列表顯示「開始時間 → 最後日期」（取該 session 最後一個 `#### 日期`），依最後活動排序；(2) Composer 送出時等 terminal 安靜 0.3 秒再送 Enter、最多等 3 秒（原本固定 80 ms，Claude Code 處理圖片路徑較久時 Enter 會被吃掉）；考慮過：加長固定延遲（每次都慢、仍可能不夠）；(3) 新增 `Review` 頁面：近 30 天、從當天往回每 7 天一組、標來源（Task／未歸類／Todo）、附資料夾／檔案／session 按鈕、可複製 Markdown，純讀檔不花 token；考慮過：放進 Todo 頁面的分頁、固定以週一分組（使用者選從當天往回）；(4) 每個專案固定一個「未歸類」Task（`tasks/未歸類.md`），未歸類 session 的紀錄先寫在這裡，`End Session` 時整段搬到其他 Task 或留著，沒紀錄的空標題關閉時自動刪除；考慮過：維持結束時才寫進度檔（session 沒走 `End Session` 就沒有紀錄）；(5) 從沒有指定 Task 的待辦開 session 時，Keel 在待辦處理紀錄記 session UUID，紀錄以待辦檔為準、不寫進「未歸類」。不處理：不透過 Keel 直接開的 `claude`。
 - 2026-12-24：**安裝指定版本改用 `-Ref`**（使用者要求要有教人安裝特定版本的文件）：安裝指令改為 `& ([scriptblock]::Create((irm …/main/scripts/install.ps1))) -Ref v<版本>`，`docs/install.md` 新增「安裝指定版本」與可裝版本表（0.2.0 以後）。原因：原本「把網址裡的版本號換掉」靠的是各 tag 裡腳本的預設版本，但 0.3.0、0.3.1 發版時沒改（仍是 `v0.2.0`），照做會裝成 0.2.0；`-Ref` 由腳本下載那個 tag 的原始碼，不論用哪份腳本都正確。發版步驟加上「更新 `install.ps1` 預設版本與安裝文件」。考慮過：移動 `v0.3.1` tag（改寫已發布版本，不做）；另發 0.3.2（只為修安裝網址，沒有必要）。實測：用此指令從 GitHub 裝 0.3.1 與 0.2.0 到暫存資料夾都成功，node-pty 可開程式。
 - 2026-12-27：**Sidebar 可收合**（使用者決定方案 B，細節見 Task「介面改善」）：`← Projects` 右邊加 `«`，收起後 Sidebar 完全隱藏，Toolbar 最左邊留 `»` 展開；收合狀態存在 `localStorage`（比照右側面板，只是畫面偏好，不進 `settings.json`）。收起時看不到各專案的 Needs you 數，使用者接受。考慮過：方案 A 縮成窄條保留專案首字與狀態數字。
+- 2026-12-27：**Sidebar 收合改成細邊**（使用者決定，推翻同日方案 B「完全隱藏」）。理由：使用者試用後覺得整個收起來不好看。改成比照右側面板的 30px 細邊：`⟩` 展開、黃色徽章顯示所有專案 Needs you 合計、直排 `Projects`；收合鍵改 `⟨`，與右側面板符號一致。順便解決方案 B「收起時看不到誰在等你」的缺點。考慮過：細邊上每個專案一格首字＋狀態、點了直接切換（要加寬到約 40px、與右側面板不對稱，且首字可能重複）。
 
 ## 參考來源
 （尚無；技術選型時補上官方文件連結）

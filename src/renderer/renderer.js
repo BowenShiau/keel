@@ -788,12 +788,11 @@ $('add-project').addEventListener('click', async () => {
 $('refresh-projects').addEventListener('click', renderProjects);
 $('back-to-panel').addEventListener('click', showPanel);
 
-// Sidebar 收合：完全隱藏，toolbar 左邊留 » 展開（狀態存在 localStorage，讀不到就預設展開）。
+// Sidebar 收合：縮成一條細邊，顯示 Needs you 合計（比照右側面板；狀態存在 localStorage，讀不到就預設展開）。
 // terminal 寬度改變時由 #terminals 的 ResizeObserver 重新 fit
 const SIDEBAR_KEY = 'keel.sidebarCollapsed';
 function setSidebarCollapsed(collapsed) {
   $('sidebar').classList.toggle('collapsed', collapsed);
-  $('sidebar-expand').classList.toggle('hidden', !collapsed);
   try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch { /* 只影響下次開啟 */ }
 }
 try { if (localStorage.getItem(SIDEBAR_KEY) === '1') setSidebarCollapsed(true); } catch { /* 預設展開 */ }
@@ -861,6 +860,12 @@ function renderSidebar() {
     li.addEventListener('click', () => openProject(project));
     ul.append(li);
   }
+  // 收合時細邊上的 Needs you 合計
+  const needs = [...openProjects.keys()].reduce((n, p) => n + statusCounts(p).needs, 0);
+  const badge = $('sidebar-needs');
+  badge.textContent = needs;
+  badge.title = `${STATUS_LABEL.needs} ${needs}`;
+  badge.classList.toggle('hidden', !needs);
 }
 
 // 分頁：Tasks（Project View）＋ 目前專案的 session

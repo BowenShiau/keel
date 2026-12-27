@@ -6,6 +6,11 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-27
+
+### 變更
+- **Sidebar 收合改成細邊**：收起後不再整個消失，改成跟右側面板一樣的一條細邊，上面的黃色數字是所有專案 Needs you 的合計，按 `⟩` 展開；收合鍵改成 `⟨`。
+
 ## [0.3.2] - 2026-12-27
 
 ### 新增
@@ -90,7 +95,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 移除
 - `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
 
-[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/BowenShiau/keel/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/BowenShiau/keel/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/BowenShiau/keel/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/BowenShiau/keel/compare/v0.2.0...v0.3.0
