@@ -2,7 +2,7 @@
 
 Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳本會幫你下載、安裝並建立捷徑，**不需要 Git，也不需要 GitHub 帳號**。
 
-> 只在 Windows 11 驗證過。這份說明以 `main` 上的版本為準。目前最新版本是 **0.3.1**；每個版本改了什麼見 [CHANGELOG](../CHANGELOG.md)。
+> 只在 Windows 11 驗證過。這份說明以 `main` 上的版本為準。目前最新版本是 **0.3.2**；每個版本改了什麼見 [CHANGELOG](../CHANGELOG.md)。
 
 ## 1. 先準備
 
@@ -22,10 +22,10 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 
 ## 2. 安裝
 
-開 PowerShell，貼上（最後的 `-Ref v0.3.1` 就是要裝的版本）：
+開 PowerShell，貼上（最後的 `-Ref v0.3.2` 就是要裝的版本）：
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.2
 ```
 
 整行都要複製，**包括開頭的 `&`**（它是 PowerShell 的「執行」符號，不是提示符號；少了它只會印出腳本內容、不會安裝）。用程式碼框右上角的複製按鈕最保險。
@@ -38,12 +38,12 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 3. 安裝 npm 套件、下載 Electron（幾分鐘）。
 4. 在桌面與開始功能表建立 `Keel` 捷徑。
 
-最後出現綠色的 `Keel 0.3.1 is installed.`（版本號是你指定的版本）就是裝好了。中間出現 `npm warn` 開頭的警告（例如 `node-pty` 的 `allowScripts`）不影響安裝。
+最後出現綠色的 `Keel 0.3.2 is installed.`（版本號是你指定的版本）就是裝好了。中間出現 `npm warn` 開頭的警告（例如 `node-pty` 的 `allowScripts`）不影響安裝。
 
 想裝到別的地方，或不要建捷徑：在指令後面加上 `-InstallDir` 或 `-NoShortcut`，例如
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.1 -InstallDir D:\Apps\Keel -NoShortcut
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.2 -InstallDir D:\Apps\Keel -NoShortcut
 ```
 
 ## 3. 開始用
@@ -78,7 +78,8 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 
 | 版本 | `-Ref` 寫 | 說明 |
 |---|---|---|
-| 0.3.1（最新） | `-Ref v0.3.1` | Review 頁、未歸類 Task、session 最後日期、Composer 送出修正 |
+| 0.3.2（最新） | `-Ref v0.3.2` | Sidebar 可收合（`«`／`»`） |
+| 0.3.1 | `-Ref v0.3.1` | Review 頁、未歸類 Task、session 最後日期、Composer 送出修正 |
 | 0.3.0 | `-Ref v0.3.0` | Settings、Todo 頁面、右側面板與期限提醒、遠端操作 `Remote` |
 | 0.2.0 | `-Ref v0.2.0` | 第一個給試用者的版本：關聯資料夾、Session 狀態 |
 
@@ -101,7 +102,7 @@ Keel 目前從原始碼執行，還沒有 `.exe` 安裝檔。下面的安裝腳�
 先下載 [`install.ps1`](https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1)（另存新檔），在存放的資料夾開 PowerShell 執行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -Ref v0.3.1
+powershell -ExecutionPolicy Bypass -File install.ps1 -Ref v0.3.2
 ```
 
 注意：
