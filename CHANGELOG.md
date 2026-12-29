@@ -6,6 +6,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-29
+
 ### 修正
 - **Remote 掃 QR code 打不開**：新的連結要等一段時間（通常十幾秒，慢的時候一分鐘以上）才連得到，以前 QR code 一出來就掃常會打不開。現在 Keel 會先確認連結連得到才顯示 QR code；等超過 90 秒會照樣顯示並提示稍等再試。
 
@@ -98,7 +100,8 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 ### 移除
 - `Open in VS Code` 按鈕與自動產生 `.code-workspace`（實際使用後覺得沒用）。
 
-[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/BowenShiau/keel/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/BowenShiau/keel/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/BowenShiau/keel/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/BowenShiau/keel/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/BowenShiau/keel/compare/v0.3.0...v0.3.1

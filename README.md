@@ -8,10 +8,10 @@
 **試用（不需要 Git 或 GitHub 帳號）**：先裝 Node.js 與 Claude Code，再在 PowerShell 執行
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.3
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/BowenShiau/keel/main/scripts/install.ps1))) -Ref v0.3.4
 ```
 
-最後的 `-Ref v0.3.3` 是要裝的版本（目前最新是 0.3.3），換成其他版本號就能裝舊版。詳見 [`docs/install.md`](docs/install.md)。
+最後的 `-Ref v0.3.4` 是要裝的版本（目前最新是 0.3.4），換成其他版本號就能裝舊版。詳見 [`docs/install.md`](docs/install.md)。
 
 **開發**：安裝需求與步驟見 [`docs/setup.md`](docs/setup.md)。裝好後在本資料夾執行 `npm start`。
 
