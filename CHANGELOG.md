@@ -6,6 +6,9 @@ Keel 各版本的變更。格式參考 [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### 修正
+- **Remote 掃 QR code 打不開**：新的連結要等一段時間（通常十幾秒，慢的時候一分鐘以上）才連得到，以前 QR code 一出來就掃常會打不開。現在 Keel 會先確認連結連得到才顯示 QR code；等超過 90 秒會照樣顯示並提示稍等再試。
+
 ## [0.3.3] - 2026-12-27
 
 ### 變更

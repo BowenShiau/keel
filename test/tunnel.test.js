@@ -1,10 +1,10 @@
-// src/tunnel.js：找 cloudflared、啟動失敗的處理。實際連 Cloudflare 的測試要設 KEEL_TEST_TUNNEL=1 才跑（要網路、約 10 秒）
+// src/tunnel.js：找 cloudflared、啟動失敗的處理。實際連 Cloudflare 的測試要設 KEEL_TEST_TUNNEL=1 才跑（要網路、10～60 秒）
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { findCloudflared, startTunnel, INSTALL_COMMAND } = require('../src/tunnel');
+const { findCloudflared, startTunnel, waitUntilReachable, INSTALL_COMMAND } = require('../src/tunnel');
 const { RemoteSession } = require('../src/remote');
 
 function tmpDir(ctx) {
@@ -62,6 +62,7 @@ test('實際經 Quick Tunnel 連到 Remote 網頁與 WebSocket', { skip: !proces
   r.allowOrigin(tunnel.url);
   const base = `${tunnel.url}/${r.token}/`;
   let text;
+  assert.equal(await waitUntilReachable(base), true); // 新網址 DNS 生效要幾秒到幾十秒
   for (let i = 0; i < 15 && text === undefined; i++) {
     try { text = await (await fetch(base)).text(); } catch { await new Promise((res) => setTimeout(res, 2000)); }
   }
@@ -73,4 +74,52 @@ test('實際經 Quick Tunnel 連到 Remote 網頁與 WebSocket', { skip: !proces
   ws.send(JSON.stringify({ type: 'pin', pin: r.pin }));
   assert.deepEqual(await reply, { type: 'auth', ok: true });
   ws.close();
+});
+
+// waitUntilReachable：DNS 與 HTTP 用假的，不連網路
+const OK = 200;
+const fast = { intervalMs: 1, timeoutMs: 1000, lookup: async () => {} };
+
+test('DNS 查得到且連得到才算好', async () => {
+  let dnsCalls = 0;
+  let getCalls = 0;
+  const ready = await waitUntilReachable('https://a-b.trycloudflare.com/x/', {
+    ...fast,
+    resolve4: async () => { if (++dnsCalls < 3) throw new Error('ENOTFOUND'); return '203.0.113.7'; },
+    get: async (_url, address) => { getCalls++; assert.equal(address, '203.0.113.7'); return OK; },
+  });
+  assert.equal(ready, true);
+  assert.equal(dnsCalls, 3);
+  assert.equal(getCalls, 1);
+});
+
+test('連得到但回應不是 2xx 就繼續等', async () => {
+  const replies = [530, 502, OK];
+  const ready = await waitUntilReachable('https://a.trycloudflare.com/', { ...fast, resolve4: async () => {}, get: async () => replies.shift() });
+  assert.equal(ready, true);
+  assert.equal(replies.length, 0);
+});
+
+test('公用 DNS 好了但本機 DNS 還查不到就繼續等', async () => {
+  let lookups = 0;
+  const ready = await waitUntilReachable('https://a.trycloudflare.com/', {
+    ...fast, resolve4: async () => '203.0.113.7', get: async () => OK, lookup: async () => { if (++lookups < 3) throw new Error('ENOTFOUND'); },
+  });
+  assert.equal(ready, true);
+  assert.equal(lookups, 3);
+});
+
+test('逾時回 false，不丟錯', async () => {
+  const ready = await waitUntilReachable('https://a.trycloudflare.com/', {
+    intervalMs: 5, timeoutMs: 30, lookup: async () => {}, resolve4: async () => { throw new Error('ENOTFOUND'); }, get: async () => OK,
+  });
+  assert.equal(ready, false);
+});
+
+test('隧道結束就不等了', async () => {
+  let n = 0;
+  const ready = await waitUntilReachable('https://a.trycloudflare.com/', {
+    ...fast, isStopped: () => ++n > 2, resolve4: async () => { throw new Error('ENOTFOUND'); }, get: async () => OK,
+  });
+  assert.equal(ready, false);
 });

@@ -15,7 +15,7 @@ const { SettingsStore, prepareTodoProject } = require('./settings');
 const todos = require('./todos');
 const review = require('./review');
 const { RemoteSession, pageFiles } = require('./remote');
-const { startTunnel, INSTALL_COMMAND } = require('./tunnel');
+const { startTunnel, waitUntilReachable, INSTALL_COMMAND } = require('./tunnel');
 const QRCode = require('qrcode');
 
 // 從 PATH 找 claude.exe；找不到就交給系統解析
@@ -547,14 +547,14 @@ ipcMain.handle('session:kill', (_e, id) => {
 });
 
 // ---- 遠端操作（Remote）：每個 session 一個本機伺服器 ＋ Quick Tunnel，見 src/remote.js、src/tunnel.js ----
-const remotes = new Map(); // session id → { remote, tunnel, url, qr, expiresAt, logs, size }
+const remotes = new Map(); // session id → { remote, tunnel, url, ready, qr, expiresAt, logs, size }
 const deskSize = new Map(); // session id → Keel 畫面上 terminal 的大小（手機離開後恢復用）
 const remoteStarting = new Map(); // session id → 啟動中的 Promise（連按兩次不會開兩個）
 
 function remoteInfo(id) {
   const r = remotes.get(id);
   if (!r) return null;
-  return { url: r.url, qr: r.qr, pin: r.remote.pin, state: r.remote.state, expiresAt: r.expiresAt, logs: r.logs };
+  return { url: r.url, ready: r.ready, qr: r.qr, pin: r.remote.pin, state: r.remote.state, expiresAt: r.expiresAt, logs: r.logs };
 }
 
 const remoteChanged = (id) => send('remote:changed', id, remoteInfo(id));
@@ -580,7 +580,14 @@ async function startRemote(id) {
   remote.allowOrigin(tunnel.url);
   // openExternalBrowser=1：從 LINE 點開時改用手機預設的瀏覽器（LINE 內建瀏覽器的等寬字型會讓排版跑掉）
   const url = `${tunnel.url}/${remote.token}/?openExternalBrowser=1`;
-  const r = { remote, tunnel, url, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }), expiresAt: Date.now() + expiresInMs, logs: [] };
+  // 確認手機連得到才給 QR code（新網址 DNS 要約 10 秒才生效）；逾時照樣給，面板加提示
+  const ready = await waitUntilReachable(url, { isStopped: () => tunnel.stopped });
+  if (tunnel.stopped || !sessions.has(id)) {
+    tunnel.stop();
+    remote.stop();
+    throw new Error(tunnel.stopped && sessions.has(id) ? 'cloudflared 已結束，請再按一次 Remote' : 'session 已結束');
+  }
+  const r = { remote, tunnel, url, ready, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }), expiresAt: Date.now() + expiresInMs, logs: [] };
   remotes.set(id, r);
   remote.on('state', () => remoteChanged(id));
   remote.on('log', (entry) => {

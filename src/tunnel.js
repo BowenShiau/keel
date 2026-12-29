@@ -1,6 +1,8 @@
 // Cloudflare Quick Tunnel：用 cloudflared 把本機的 Remote 伺服器對外，不需要 Cloudflare 帳號
 // 文件：https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
+const dns = require('dns');
 const fs = require('fs');
+const https = require('https');
 const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -8,6 +10,8 @@ const { EventEmitter } = require('events');
 
 const INSTALL_COMMAND = 'winget install --id Cloudflare.cloudflared -e';
 const START_TIMEOUT_MS = 30_000;
+const READY_TIMEOUT_MS = 90_000;
+const PUBLIC_DNS = ['1.1.1.1', '8.8.8.8'];
 const URL_PATTERN = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 
 // 先找 PATH，再找 winget 的預設安裝位置（剛裝完時，已開著的程式 PATH 還沒更新）
@@ -112,8 +116,52 @@ async function startTunnel(localPort, { exe = findCloudflared(), timeoutMs = STA
   }
 }
 
+// 新的 trycloudflare 網址要幾秒到幾十秒後 DNS 才查得到；太早給手機會打不開（DNS 還會記住「查不到」一陣子）
+// 依序確認：公用 DNS 都查得到 → 連到查到的 IP 回 200 → 本機平常用的 DNS（路由器、電信業者）也查得到。
+// 本機 DNS 最接近同一個 Wi-Fi 的手機，但它常比公用 DNS 慢，而且太早查會記住「查不到」（trycloudflare.com 最多 60 秒），
+// 所以等前兩步都好了才查它。逾時回 false，由呼叫端照樣顯示並加提示；isStopped：隧道已結束就不等了
+async function waitUntilReachable(url, { timeoutMs = READY_TIMEOUT_MS, intervalMs = 2000, resolve4 = publicResolve4, get = getVia, lookup = dns.promises.lookup, isStopped = () => false } = {}) {
+  const host = new URL(url).hostname;
+  const deadline = Date.now() + timeoutMs;
+  while (!isStopped()) {
+    try {
+      const address = await resolve4(host);
+      if ((await get(url, address)) === 200) {
+        await lookup(host);
+        return true;
+      }
+    } catch { /* 還沒生效 */ }
+    if (Date.now() + intervalMs > deadline) return false;
+    await new Promise((res) => setTimeout(res, intervalMs));
+  }
+  return false;
+}
+
+// 每個公用 DNS 都要查得到；回傳第一個查到的 IP
+async function publicResolve4(host) {
+  const results = await Promise.all(PUBLIC_DNS.map((ip) => {
+    const r = new dns.promises.Resolver({ timeout: 3000, tries: 1 });
+    r.setServers([ip]);
+    return r.resolve4(host);
+  }));
+  return results[0][0];
+}
+
+// 連到指定 IP 取 url（TLS 的 SNI 與憑證仍用網址的主機名），回傳 HTTP 狀態碼
+function getVia(url, address) {
+  return new Promise((resolve, reject) => {
+    const lookup = (_host, opts, cb) => (opts && opts.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4));
+    const req = https.get(url, { lookup, timeout: 5000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
 function lastLines(text, n = 3) {
   return text.trim().split(/\r?\n/).slice(-n).join(' / ') || '（沒有輸出）';
 }
 
-module.exports = { findCloudflared, startTunnel, INSTALL_COMMAND };
+module.exports = { findCloudflared, startTunnel, waitUntilReachable, INSTALL_COMMAND };

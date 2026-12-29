@@ -1611,15 +1611,15 @@ function renderRemotePanel() {
   const close = button('Close', closeRemotePanel);
   const head = el('div', { className: 'remote-head' }, el('h3', { textContent: `Remote · ${s.label}` }));
   if (remoteError) {
-    panel.replaceChildren(head,
+    panel.replaceChildren(...[head,
       el('p', { className: 'remote-error', textContent: remoteError.error }),
       remoteError.install && el('div', { className: 'remote-row' }, el('code', { textContent: remoteError.install }), copyButton(remoteError.install)),
       remoteError.install && el('p', { className: 'muted', textContent: '安裝完成後重開 Keel，或直接再按一次 Remote。' }),
-      el('div', { className: 'remote-actions' }, close));
+      el('div', { className: 'remote-actions' }, close)].filter(Boolean)); // 沒有 install 時不要出現 null 字樣
     return;
   }
   if (s.remoteStarting || !s.remote) {
-    panel.replaceChildren(head, el('p', { className: 'muted', textContent: '正在建立對外連線（Cloudflare Quick Tunnel），約需幾秒…' }),
+    panel.replaceChildren(head, el('p', { className: 'muted', textContent: '正在建立對外連線（Cloudflare Quick Tunnel），確認手機連得到後才顯示 QR code，通常十幾秒，慢的時候要一分鐘…' }),
       el('div', { className: 'remote-actions' }, close));
     return;
   }
@@ -1630,6 +1630,7 @@ function renderRemotePanel() {
     ` ${l.text}`, el('span', { className: 'muted', textContent: ` · ${l.ip}` })));
   panel.replaceChildren(head,
     el('p', { className: `remote-state ${r.state}`, textContent: REMOTE_STATE[r.state] || r.state }),
+    el('p', { className: `remote-error${r.ready ? ' hidden' : ''}`, textContent: '連結可能還要一點時間才連得上，打不開請稍等再試。' }),
     el('div', { className: 'remote-body' },
       el('img', { className: 'remote-qr', src: r.qr, alt: 'QR code' }),
       el('div', { className: 'remote-info' },

@@ -282,7 +282,7 @@ Keel 不自己跑 git，而是把一段固定格式的指令貼進 session，由
 **事前準備**：安裝 `cloudflared`（`winget install --id Cloudflare.cloudflared -e`，免 Cloudflare 帳號）。沒裝時按 `Remote` 會顯示這行指令。
 
 **使用方式**
-1. 在 session 分頁按上方 toolbar 的 `Remote`，等幾秒建立對外連線。
+1. 在 session 分頁按上方 toolbar 的 `Remote`，等它建立對外連線。新的連結要等 DNS 生效才連得到（通常十幾秒，慢的時候一分鐘以上），Keel 會先自己確認連得到才顯示 QR code；等超過 90 秒會照樣顯示，並提示「連結可能還要一點時間才連得上」，這時手機打不開就稍等再試。
 2. 面板顯示 QR code、PIN、連結與有效時間。手機掃 QR code（或把連結傳給自己），輸入 PIN。
 3. 手機畫面：上方狀態列（`A−`／`A+` 調字的大小）、中間 terminal、下方快捷按鈕與輸入框。
    - 輸入框打字按 `Send` 送出（跟 Composer 一樣，多行會整段貼上再按 Enter）。
